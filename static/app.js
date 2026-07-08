@@ -1,6 +1,7 @@
 /**
  * Quantum Chess — Frontend Logic
- * Click-to-select, legal-move display, quantum split, coin flip, and API communication.
+ * Multiplayer room integration, Supabase auth, SBMM matching, ELO calculations,
+ * rotated black perspective, and animated coin flip synchronization.
  */
 
 (function () {
@@ -10,6 +11,23 @@
     let state = null;
     let selected = null;       // selected square (algebraic)
     let splitMode = false;     // true when user clicked "Split" and is picking a target
+
+    // Client Room State
+    let gameId = 'local';
+    let myColor = null;        // 'white', 'black', or null (for local play)
+    let sessionToken = null;   // JWT token for supabase auth
+    let myEmail = null;
+    let myElo = 1200;
+    let lastAnimatedMoveIndex = 0;
+
+    // Supabase
+    let supabaseClient = null;
+    let isSupabaseConfigured = false;
+
+    // Timers
+    let gamePollInterval = null;
+    let matchmakingPollInterval = null;
+    let matchmakingStartTime = 0;
 
     // ── DOM refs ───────────────────────────────────────────────
     const boardEl = document.getElementById('chessboard');
@@ -38,15 +56,67 @@
     const coinResultText = document.getElementById('coin-result-text');
     const coinFlipBtn = document.getElementById('coin-flip-btn');
 
+    // Lobby / Auth Panels
+    const lobbyOverlay = document.getElementById('lobby-overlay');
+    const authPanel = document.getElementById('auth-panel');
+    const menuPanel = document.getElementById('menu-panel');
+    const matchmakePanel = document.getElementById('matchmake-panel');
+    const authForm = document.getElementById('auth-form');
+    const authEmail = document.getElementById('auth-email');
+    const authPassword = document.getElementById('auth-password');
+    const tabLogin = document.getElementById('tab-login');
+    const tabSignup = document.getElementById('tab-signup');
+    const btnAuthSubmit = document.getElementById('btn-auth-submit');
+    const authErrorMsg = document.getElementById('auth-error-msg');
+    const btnLocalPlayGuest = document.getElementById('btn-local-play-guest');
+
+    // Logged In badge
+    const userEmailDisplay = document.getElementById('user-email-display');
+    const userEloDisplay = document.getElementById('user-elo-display');
+    const btnLogout = document.getElementById('btn-logout');
+
+    // Lobby Menu Actions
+    const btnLocalPlay = document.getElementById('btn-local-play');
+    const btnMatchmake = document.getElementById('btn-matchmake');
+    const btnCreateRoom = document.getElementById('btn-create-room');
+    const roomCodeInput = document.getElementById('room-code-input');
+    const btnJoinRoom = document.getElementById('btn-join-room');
+    const colorButtons = document.querySelectorAll('.btn-color');
+
+    // Matchmaking elements
+    const btnCancelMatchmake = document.getElementById('btn-cancel-matchmake');
+    const queueMyElo = document.getElementById('queue-my-elo');
+    const queueEloRange = document.getElementById('queue-elo-range');
+    const queueTimer = document.getElementById('queue-timer');
+
+    // Header updates
+    const roomInfo = document.getElementById('room-info');
+    const roomCode = document.getElementById('room-code');
+    const copyRoomBtn = document.getElementById('copy-room-btn');
+    const roomColorLabel = document.getElementById('room-color-label');
+    const lobbyBtn = document.getElementById('lobby-btn');
+
+    // Players Info labels
+    const playersInfo = document.getElementById('players-info');
+    const playerEmailWhite = document.getElementById('player-email-white');
+    const playerEloWhite = document.getElementById('player-elo-white');
+    const playerEmailBlack = document.getElementById('player-email-black');
+    const playerEloBlack = document.getElementById('player-elo-black');
+    const playerCardWhite = document.getElementById('player-card-white');
+    const playerCardBlack = document.getElementById('player-card-black');
+
+    let selectedCreateColor = 'random';
+    let currentAuthTab = 'login';
+
     // ── Board sizing ───────────────────────────────────────────
     function setBoardSize() {
         const vw = window.innerWidth;
         const vh = window.innerHeight;
         let size;
         if (vw <= 600) {
-            size = Math.min(vw - 48, vh - 200);
+            size = Math.min(vw - 48, vh - 240);
         } else {
-            size = Math.min(560, vh - 200, vw - 560);
+            size = Math.min(520, vh - 240, vw - 520);
         }
         size = Math.max(320, Math.floor(size / 8) * 8);
         document.documentElement.style.setProperty('--board-size', size + 'px');
@@ -54,17 +124,46 @@
     setBoardSize();
     window.addEventListener('resize', setBoardSize);
 
+    // ── API helper headers ─────────────────────────────────────
+    function getHeaders() {
+        const headers = {
+            'Content-Type': 'application/json',
+            'X-Game-ID': gameId
+        };
+        if (sessionToken) {
+            headers['Authorization'] = `Bearer ${sessionToken}`;
+        }
+        return headers;
+    }
+
     // ── API helpers ────────────────────────────────────────────
     async function fetchState() {
-        const res = await fetch('/api/state');
-        state = await res.json();
-        render();
+        try {
+            const res = await fetch('/api/state', { headers: getHeaders() });
+            if (res.status === 404) {
+                // Game not found
+                leaveRoom();
+                return;
+            }
+            const data = await res.json();
+            
+            // Check if there is an unanimated coin flip from the opponent
+            if (data.latest_flip_result && (!lastAnimatedMoveIndex || data.latest_flip_result.move_index > lastAnimatedMoveIndex)) {
+                lastAnimatedMoveIndex = data.latest_flip_result.move_index;
+                triggerCoinFlipAnimation(data.latest_flip_result, data);
+            } else {
+                state = data;
+                render();
+            }
+        } catch (e) {
+            console.error("Error fetching game state:", e);
+        }
     }
 
     async function sendMove(from, to) {
         const res = await fetch('/api/move', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: getHeaders(),
             body: JSON.stringify({ from, to }),
         });
         if (res.ok) {
@@ -73,17 +172,19 @@
             splitMode = false;
             render();
 
-            // Check if a quantum capture is pending
             if (state.pending_quantum_capture) {
                 showCoinFlip();
             }
+        } else {
+            const err = await res.json();
+            alert(err.error || "Illegal move");
         }
     }
 
     async function sendSplit(square, target) {
         const res = await fetch('/api/split', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: getHeaders(),
             body: JSON.stringify({ square, target }),
         });
         if (res.ok) {
@@ -91,49 +192,81 @@
             selected = null;
             splitMode = false;
             render();
+        } else {
+            const err = await res.json();
+            alert(err.error || "Cannot split piece");
         }
     }
 
     async function sendCoinFlip() {
-        const res = await fetch('/api/coin_flip', { method: 'POST' });
+        const res = await fetch('/api/coin_flip', {
+            method: 'POST',
+            headers: getHeaders()
+        });
         if (res.ok) {
             const data = await res.json();
-            state = data;
-            return data.coin_flip_result;
+            if (data.coin_flip_result) {
+                lastAnimatedMoveIndex = data.coin_flip_result.move_index;
+                triggerCoinFlipAnimation(data.coin_flip_result, data);
+            }
         }
-        return null;
     }
 
     async function resetGame() {
-        const res = await fetch('/api/reset', { method: 'POST' });
-        state = await res.json();
-        selected = null;
-        splitMode = false;
-        overlayEl.classList.add('hidden');
-        coinOverlay.classList.add('hidden');
-        render();
-    }
-
-    // ── Render ─────────────────────────────────────────────────
-
-    function render() {
-        if (!state) return;
-        renderBoard();
-        renderStatus();
-        renderHistory();
-        renderCaptured();
-        renderQuantumPanel();
-
-        if (state.winner || state.is_checkmate || state.is_stalemate) {
-            showGameOver();
+        const res = await fetch('/api/reset', {
+            method: 'POST',
+            headers: getHeaders()
+        });
+        if (res.ok) {
+            state = await res.json();
+            selected = null;
+            splitMode = false;
+            overlayEl.classList.add('hidden');
+            coinOverlay.classList.add('hidden');
+            render();
         }
     }
 
+    // ── Polling loops ──────────────────────────────────────────
+    function startPollingGame() {
+        stopPollingGame();
+        if (gameId === 'local') return;
+        gamePollInterval = setInterval(() => {
+            // Only poll if coin overlay is not visible to prevent overriding animations
+            if (coinOverlay.classList.contains('hidden')) {
+                fetchState();
+            }
+        }, 1500);
+    }
+
+    function stopPollingGame() {
+        if (gamePollInterval) {
+            clearInterval(gamePollInterval);
+            gamePollInterval = null;
+        }
+    }
+
+    // ── Render Chessboard & Perspective ────────────────────────
     function renderBoard() {
         boardEl.innerHTML = '';
+        const isBlack = (myColor === 'black');
 
-        for (let r = 0; r < 8; r++) {
-            for (let c = 0; c < 8; c++) {
+        // Dynamically adjust labels
+        const ranks = isBlack ? ['1','2','3','4','5','6','7','8'] : ['8','7','6','5','4','3','2','1'];
+        const files = isBlack ? ['h','g','f','e','d','c','b','a'] : ['a','b','c','d','e','f','g','h'];
+        
+        document.querySelectorAll('.rank-labels').forEach(el => {
+            el.innerHTML = ranks.map(r => `<span>${r}</span>`).join('');
+        });
+        document.querySelectorAll('.file-labels-inner').forEach(el => {
+            el.innerHTML = files.map(f => `<span>${f}</span>`).join('');
+        });
+
+        // Appending squares
+        for (let ri = 0; ri < 8; ri++) {
+            for (let ci = 0; ci < 8; ci++) {
+                const r = isBlack ? 7 - ri : ri;
+                const c = isBlack ? 7 - ci : ci;
                 const cell = state.board[r][c];
                 const sq = cell.square;
                 const isLight = (r + c) % 2 === 0;
@@ -198,7 +331,6 @@
     }
 
     function renderQuantumLinks() {
-        // Remove existing SVG
         const existing = boardEl.querySelector('.quantum-link-svg');
         if (existing) existing.remove();
 
@@ -228,18 +360,46 @@
     }
 
     function squareToPixel(sq, sqSize) {
-        const col = sq.charCodeAt(0) - 'a'.charCodeAt(0);
-        const row = 8 - parseInt(sq[1]);
+        let col = sq.charCodeAt(0) - 'a'.charCodeAt(0);
+        let row = 8 - parseInt(sq[1]);
+        if (myColor === 'black') {
+            col = 7 - col;
+            row = 7 - row;
+        }
         return {
             x: col * sqSize + sqSize / 2,
             y: row * sqSize + sqSize / 2,
         };
     }
 
+    // ── Main UI Rendering ──────────────────────────────────────
+    function render() {
+        if (!state) return;
+        renderBoard();
+        renderStatus();
+        renderHistory();
+        renderCaptured();
+        renderQuantumPanel();
+        renderHeaderInfo();
+        renderPlayersELOBar();
+
+        if (state.winner || state.is_checkmate || state.is_stalemate) {
+            showGameOver();
+        } else {
+            overlayEl.classList.add('hidden');
+        }
+    }
+
     function renderStatus() {
         const turn = state.turn;
         const name = turn.charAt(0).toUpperCase() + turn.slice(1);
-        turnLabel.textContent = name + ' to move';
+        
+        if (gameId !== 'local' && myColor) {
+            const isMyTurn = (turn === myColor);
+            turnLabel.textContent = isMyTurn ? 'Your turn to move' : `${name}'s turn (Waiting...)`;
+        } else {
+            turnLabel.textContent = name + ' to move';
+        }
         statusDot.className = 'status-dot' + (turn === 'black' ? ' black' : '');
 
         if (state.winner) {
@@ -262,45 +422,79 @@
     }
 
     function renderHistory() {
+        historyEl.innerHTML = '';
         if (state.history.length === 0) {
             historyEl.innerHTML = '<div class="history-empty">No moves yet</div>';
             return;
         }
 
-        let html = '';
-        const totalMoves = state.history.length;
-        for (let i = 0; i < totalMoves; i += 2) {
-            const moveNum = state.history[i].move_number;
-            const whiteMove = state.history[i];
-            const blackMove = (i + 1 < totalMoves) ? state.history[i + 1] : null;
+        let currentGroup = null;
+        state.history.forEach(h => {
+            if (h.color === 'white') {
+                currentGroup = document.createElement('div');
+                currentGroup.className = 'history-row';
+                
+                const num = document.createElement('span');
+                num.className = 'history-num';
+                num.textContent = h.move_number + '.';
+                currentGroup.appendChild(num);
 
-            const wClass = (i === totalMoves - 1) ? 'history-move latest' : 'history-move';
-            const bClass = (i + 1 === totalMoves - 1) ? 'history-move latest' : 'history-move';
+                const wMove = document.createElement('span');
+                wMove.className = 'history-move';
+                wMove.textContent = h.text;
+                currentGroup.appendChild(wMove);
 
-            html += '<div class="history-row">';
-            html += `<span class="history-num">${moveNum}.</span>`;
-            html += `<span class="${wClass}">${whiteMove.text}</span>`;
-            html += `<span class="${bClass}">${blackMove ? blackMove.text : ''}</span>`;
-            html += '</div>';
-        }
-        historyEl.innerHTML = html;
+                historyEl.appendChild(currentGroup);
+            } else {
+                if (currentGroup) {
+                    const bMove = document.createElement('span');
+                    bMove.className = 'history-move';
+                    bMove.textContent = h.text;
+                    currentGroup.appendChild(bMove);
+                }
+            }
+        });
+
+        // Scroll to bottom
         historyEl.scrollTop = historyEl.scrollHeight;
     }
 
     function renderCaptured() {
         const whiteCaptured = [];
         const blackCaptured = [];
+        const counts = { 'P': 8, 'N': 2, 'B': 2, 'R': 2, 'Q': 1, 'K': 1 };
 
-        for (const m of state.history) {
-            if (!m.text) continue;
-            const capMatch = m.text.match(/×(.)/);
-            if (capMatch) {
-                const sym = capMatch[1];
-                if (m.color === 'white') {
-                    whiteCaptured.push(sym);
-                } else {
-                    blackCaptured.push(sym);
+        // Count active pieces on the board
+        const active = { 'white': {}, 'black': {} };
+        for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+                const piece = state.board[r][c].piece;
+                const color = state.board[r][c].color;
+                if (piece) {
+                    const type = piece.toUpperCase();
+                    active[color][type] = (active[color][type] || 0) + 1;
                 }
+            }
+        }
+
+        // Compute captured pieces
+        for (const type of Object.keys(counts)) {
+            const total = counts[type];
+            
+            // Captured from White
+            const wActive = active['white'][type] || 0;
+            const wCaptured = Math.max(0, total - wActive);
+            for (let i = 0; i < wCaptured; i++) {
+                const sym = WEB_PIECES[type.toLowerCase()]; // black symbol representing white captured piece
+                blackCaptured.push(sym);
+            }
+
+            // Captured from Black
+            const bActive = active['black'][type] || 0;
+            const bCaptured = Math.max(0, total - bActive);
+            for (let i = 0; i < bCaptured; i++) {
+                const sym = WEB_PIECES[type.toUpperCase()]; // white symbol representing black captured piece
+                whiteCaptured.push(sym);
             }
         }
 
@@ -309,12 +503,18 @@
     }
 
     function renderQuantumPanel() {
-        // Show the quantum panel always
         quantumPanel.style.display = 'block';
 
         if (state.pending_quantum_capture || state.winner || state.is_stalemate) {
             splitBtn.disabled = true;
             quantumHint.textContent = '';
+            return;
+        }
+
+        if (gameId !== 'local' && myColor && state.turn !== myColor) {
+            // Disabled if it is not my turn
+            splitBtn.disabled = true;
+            quantumHint.textContent = "Waiting for opponent's turn...";
             return;
         }
 
@@ -324,7 +524,6 @@
             return;
         }
 
-        // Check if the selected piece can be split
         if (selected && state.split_moves[selected] && state.split_moves[selected].length > 0) {
             splitBtn.disabled = false;
             quantumHint.textContent = 'Split this piece into two quantum halves';
@@ -342,6 +541,59 @@
         }
     }
 
+    function renderHeaderInfo() {
+        if (gameId === 'local') {
+            roomInfo.classList.add('hidden');
+            resetBtn.classList.remove('hidden');
+        } else {
+            roomInfo.classList.remove('hidden');
+            roomCode.textContent = gameId;
+            
+            let colorStr = "Spectator";
+            if (myColor === 'white') colorStr = "White";
+            if (myColor === 'black') colorStr = "Black";
+            roomColorLabel.textContent = colorStr;
+
+            // Reset is disabled for spectators
+            if (myColor === 'spectator') {
+                resetBtn.classList.add('hidden');
+            } else {
+                resetBtn.classList.remove('hidden');
+            }
+        }
+    }
+
+    function renderPlayersELOBar() {
+        if (gameId === 'local' || !state.players) {
+            playersInfo.classList.add('hidden');
+            return;
+        }
+
+        playersInfo.classList.remove('hidden');
+
+        const whiteUser = state.players.white;
+        const blackUser = state.players.black;
+
+        if (whiteUser) {
+            playerEmailWhite.textContent = whiteUser.email.split('@')[0];
+            playerEloWhite.textContent = `(${whiteUser.elo})`;
+        } else {
+            playerEmailWhite.textContent = "Waiting...";
+            playerEloWhite.textContent = "";
+        }
+
+        if (blackUser) {
+            playerEmailBlack.textContent = blackUser.email.split('@')[0];
+            playerEloBlack.textContent = `(${blackUser.elo})`;
+        } else {
+            playerEmailBlack.textContent = "Waiting...";
+            playerEloBlack.textContent = "";
+        }
+
+        playerCardWhite.classList.toggle('active', state.turn === 'white');
+        playerCardBlack.classList.toggle('active', state.turn === 'black');
+    }
+
     function getCellBySquare(sq) {
         for (let r = 0; r < 8; r++) {
             for (let c = 0; c < 8; c++) {
@@ -354,10 +606,12 @@
     }
 
     // ── Interaction ────────────────────────────────────────────
-
     function onSquareClick(sq, cell) {
         if (state.winner || state.is_stalemate) return;
         if (state.pending_quantum_capture) return;
+
+        // If online mode, only allow clicks on own turn
+        if (gameId !== 'local' && myColor && state.turn !== myColor) return;
 
         // Split mode: clicking a split target
         if (splitMode && selected) {
@@ -365,7 +619,6 @@
                 sendSplit(selected, sq);
                 return;
             }
-            // Clicking elsewhere cancels split mode
             splitMode = false;
             selected = null;
             render();
@@ -390,13 +643,10 @@
             return;
         }
 
-        // Otherwise deselect
         selected = null;
         splitMode = false;
         render();
     }
-
-    // ── Split ──────────────────────────────────────────────────
 
     splitBtn.addEventListener('click', () => {
         if (!selected || !state.split_moves[selected]) return;
@@ -404,8 +654,7 @@
         render();
     });
 
-    // ── Coin Flip ──────────────────────────────────────────────
-
+    // ── Coin Flip & Synchronization ─────────────────────────────
     function showCoinFlip() {
         const pc = state.pending_quantum_capture;
         if (!pc) return;
@@ -415,6 +664,14 @@
         coinResultText.textContent = '';
         coinFlipBtn.disabled = false;
         coinFlipBtn.textContent = 'Flip the Coin';
+        coinFlipBtn.classList.remove('hidden');
+
+        // Disable button if not my turn in online play
+        if (gameId !== 'local' && myColor && state.turn !== myColor) {
+            coinFlipBtn.disabled = true;
+            coinFlipBtn.textContent = "Waiting for Opponent to Flip...";
+            coinFlipBtn.classList.add('hidden');
+        }
 
         let desc = '';
         if (pc.attacker_quantum && pc.defender_quantum) {
@@ -427,83 +684,424 @@
         coinDesc.textContent = desc;
     }
 
-    coinFlipBtn.addEventListener('click', async () => {
+    coinFlipBtn.addEventListener('click', () => {
+        sendCoinFlip();
+    });
+
+    function triggerCoinFlipAnimation(flipResult, finalState) {
+        coinOverlay.classList.remove('hidden');
+        coinEl.className = 'coin';
+        coinResultText.textContent = 'Flipping...';
         coinFlipBtn.disabled = true;
-        coinFlipBtn.textContent = 'Flipping...';
+        coinFlipBtn.classList.add('hidden');
+
+        let desc = '';
+        const attackerPiece = WEB_PIECES[finalState.history[finalState.history.length-1]?.text.split(' ')[0]] || '';
+        desc = `Quantum Capture Resolution...`;
+        coinDesc.textContent = desc;
 
         // Start spin animation
         coinEl.className = 'coin flipping';
 
-        // Wait for animation to finish, then fetch result
-        setTimeout(async () => {
-            const result = await sendCoinFlip();
-
-            if (result && result.flips) {
-                const playFlip = (flipIndex) => {
-                    const flip = result.flips[flipIndex];
-                    const isHeads = flip.coin === 'heads';
-                    coinEl.className = 'coin ' + (isHeads ? 'result-heads' : 'result-tails');
-                    
-                    let roleStr = flip.actor === 'attacker' ? 'Attacker' : 'Defender';
-                    if (isHeads) {
-                        coinResultText.textContent = `👑 HEADS — ${roleStr} quantum piece is REAL!`;
-                    } else {
-                        coinResultText.textContent = `👻 TAILS — ${roleStr} quantum piece was NOT real!`;
-                    }
-
-                    if (flipIndex < result.flips.length - 1) {
-                         // There is another flip! Wait, reset, display "Flipping for defender..." and flip again.
-                         setTimeout(() => {
-                             coinEl.className = 'coin';
-                             coinResultText.textContent += ' Flipping for defender...';
-                             setTimeout(() => {
-                                 coinEl.className = 'coin flipping';
-                                 setTimeout(() => playFlip(flipIndex + 1), 1500);
-                             }, 800);
-                         }, 2000);
-                    } else {
-                         // Final result text
-                         if (result.capture_succeeded) {
-                             coinResultText.textContent += ' Capture succeeds!';
-                         } else if (result.recombined_at) {
-                             coinResultText.textContent += ' It recombines with its partner.';
-                         } else {
-                             coinResultText.textContent += ' Capture fails.';
-                         }
-
-                         setTimeout(() => {
-                            coinOverlay.classList.add('hidden');
-                            render();
-                         }, 3000);
-                    }
-                };
+        setTimeout(() => {
+            const playFlip = (flipIndex) => {
+                const flip = flipResult.flips[flipIndex];
+                const isHeads = flip.coin === 'heads';
+                coinEl.className = 'coin ' + (isHeads ? 'result-heads' : 'result-tails');
                 
-                playFlip(0);
-            }
+                let roleStr = flip.actor === 'attacker' ? 'Attacker' : 'Defender';
+                if (isHeads) {
+                    coinResultText.textContent = `👑 HEADS — ${roleStr} quantum piece is REAL!`;
+                } else {
+                    coinResultText.textContent = `👻 TAILS — ${roleStr} quantum piece was NOT real!`;
+                }
+
+                if (flipIndex < flipResult.flips.length - 1) {
+                     // Second flip follows
+                     setTimeout(() => {
+                         coinEl.className = 'coin';
+                         coinResultText.textContent += ' Flipping for defender...';
+                         setTimeout(() => {
+                             coinEl.className = 'coin flipping';
+                             setTimeout(() => playFlip(flipIndex + 1), 1500);
+                         }, 800);
+                     }, 2000);
+                } else {
+                     // Final results
+                     if (flipResult.capture_succeeded) {
+                         coinResultText.textContent += ' Capture succeeds!';
+                     } else if (flipResult.recombined_at) {
+                         coinResultText.textContent += ' It recombines with its partner.';
+                     } else {
+                         coinResultText.textContent += ' Capture fails.';
+                     }
+
+                     setTimeout(() => {
+                        coinOverlay.classList.add('hidden');
+                        state = finalState;
+                        render();
+                     }, 3000);
+                }
+            };
+            
+            playFlip(0);
         }, 1500);
-    });
+    }
 
     // ── Game Over ──────────────────────────────────────────────
-
     function showGameOver() {
         if (state.winner) {
             const winner = state.winner.charAt(0).toUpperCase() + state.winner.slice(1);
             gameOverIcon.textContent = winner === 'White' ? '♔' : '♚';
             gameOverTitle.textContent = state.is_checkmate ? 'Checkmate!' : 'King Captured!';
-            gameOverSub.textContent = winner + ' wins the game';
+            
+            let subtitle = winner + ' wins the game';
+            // Show ELO adjustments if available
+            if (state.latest_flip_result && state.latest_flip_result.elo_changes) {
+                const elos = state.latest_flip_result.elo_changes;
+                subtitle += ` | New ELOs: White: ${elos.white}, Black: ${elos.black}`;
+            }
+            gameOverSub.textContent = subtitle;
         } else if (state.is_stalemate) {
             gameOverIcon.textContent = '½';
             gameOverTitle.textContent = 'Stalemate';
             gameOverSub.textContent = 'The game is a draw';
         }
+        
+        // Hide reset button for spectators
+        if (myColor === 'spectator') {
+            gameOverReset.classList.add('hidden');
+        } else {
+            gameOverReset.classList.remove('hidden');
+        }
+
         overlayEl.classList.remove('hidden');
     }
 
-    // ── Events ─────────────────────────────────────────────────
+    // ── Matchmaking Logic ──────────────────────────────────────
+    async function startMatchmaking() {
+        try {
+            const res = await fetch('/api/matchmake/join', {
+                method: 'POST',
+                headers: getHeaders()
+            });
+            if (res.ok) {
+                isSearchingMatch = true;
+                matchmakeStartTime = Date.now();
+                
+                authPanel.classList.add('hidden');
+                menuPanel.classList.add('hidden');
+                matchmakePanel.classList.remove('hidden');
+                
+                queueMyElo.textContent = myElo;
+                queueEloRange.textContent = '±100';
+                queueTimer.textContent = '0s';
+                
+                startMatchmakingPolling();
+            }
+        } catch (e) {
+            console.error("Matchmaking join error:", e);
+        }
+    }
 
+    async function cancelMatchmaking() {
+        try {
+            await fetch('/api/matchmake/cancel', {
+                method: 'POST',
+                headers: getHeaders()
+            });
+        } catch (e) {}
+        
+        stopMatchmakingPolling();
+        isSearchingMatch = false;
+        
+        matchmakePanel.classList.add('hidden');
+        menuPanel.classList.remove('hidden');
+    }
+
+    function startMatchmakingPolling() {
+        stopMatchmakingPolling();
+        matchmakingPollInterval = setInterval(async () => {
+            try {
+                const res = await fetch('/api/matchmake/status', { headers: getHeaders() });
+                const data = await res.json();
+                
+                if (data.status === 'matched') {
+                    stopMatchmakingPolling();
+                    isSearchingMatch = false;
+                    
+                    // Enter the room
+                    gameId = data.game_id;
+                    myColor = data.color;
+                    
+                    // Save to local storage for reconnect
+                    localStorage.setItem('quantum_chess_game_id', gameId);
+                    localStorage.setItem('quantum_chess_my_color', myColor);
+                    
+                    matchmakePanel.classList.add('hidden');
+                    lobbyOverlay.classList.add('hidden');
+                    
+                    lastAnimatedMoveIndex = 0;
+                    
+                    await fetchState();
+                    startPollingGame();
+                } else if (data.status === 'searching') {
+                    const elapsed = Math.floor((Date.now() - matchmakingStartTime) / 1000);
+                    queueTimer.textContent = `${elapsed}s`;
+                    queueEloRange.textContent = `±${data.allowed_diff}`;
+                } else if (data.status === 'timeout') {
+                    stopMatchmakingPolling();
+                    isSearchingMatch = false;
+                    alert("Matchmaking timed out. No opponent found. Please try again.");
+                    cancelMatchmaking();
+                }
+            } catch (e) {
+                console.error("Error polling matchmaking:", e);
+            }
+        }, 1000);
+    }
+
+    function stopMatchmakingPolling() {
+        if (matchmakingPollInterval) {
+            clearInterval(matchmakingPollInterval);
+            matchmakingPollInterval = null;
+        }
+    }
+
+    // ── Room Setup & Connection Actions ────────────────────────
+    async function createRoom() {
+        try {
+            const res = await fetch('/api/online/create', {
+                method: 'POST',
+                headers: getHeaders(),
+                body: JSON.stringify({ color: selectedCreateColor })
+            });
+            if (res.ok) {
+                const data = await res.json();
+                gameId = data.game_id;
+                myColor = data.color;
+                
+                localStorage.setItem('quantum_chess_game_id', gameId);
+                localStorage.setItem('quantum_chess_my_color', myColor);
+                
+                lobbyOverlay.classList.add('hidden');
+                
+                lastAnimatedMoveIndex = 0;
+                await fetchState();
+                startPollingGame();
+            } else {
+                const err = await res.json();
+                alert(err.error || "Failed to create room");
+            }
+        } catch (e) {
+            console.error("Room creation error:", e);
+        }
+    }
+
+    async function joinRoom(code) {
+        code = code.trim().toUpperCase();
+        if (code.length !== 4) {
+            alert("Room Code must be exactly 4 letters");
+            return;
+        }
+        
+        try {
+            const res = await fetch('/api/online/join', {
+                method: 'POST',
+                headers: getHeaders(),
+                body: JSON.stringify({ game_id: code })
+            });
+            if (res.ok) {
+                const data = await res.json();
+                gameId = data.game_id;
+                myColor = data.color;
+                
+                localStorage.setItem('quantum_chess_game_id', gameId);
+                localStorage.setItem('quantum_chess_my_color', myColor);
+                
+                lobbyOverlay.classList.add('hidden');
+                
+                lastAnimatedMoveIndex = 0;
+                await fetchState();
+                startPollingGame();
+            } else {
+                const err = await res.json();
+                alert(err.error || "Room not found");
+            }
+        } catch (e) {
+            console.error("Room join error:", e);
+        }
+    }
+
+    function leaveRoom() {
+        stopPollingGame();
+        localStorage.removeItem('quantum_chess_game_id');
+        localStorage.removeItem('quantum_chess_my_color');
+        
+        gameId = 'local';
+        myColor = null;
+        
+        lobbyOverlay.classList.remove('hidden');
+        if (sessionToken) {
+            menuPanel.classList.remove('hidden');
+            authPanel.classList.add('hidden');
+        } else {
+            authPanel.classList.remove('hidden');
+            menuPanel.classList.add('hidden');
+        }
+        
+        resetGame();
+    }
+
+    // ── Supabase & Authentication Handlers ──────────────────────
+    async function initSupabase() {
+        try {
+            const res = await fetch('/api/config');
+            const conf = await res.json();
+            
+            isSupabaseConfigured = conf.is_configured;
+            
+            if (isSupabaseConfigured) {
+                supabaseClient = supabase.createClient(conf.supabase_url, conf.supabase_anon_key);
+                
+                // Read current session
+                const { data: { session } } = await supabaseClient.auth.getSession();
+                handleSession(session);
+                
+                // Listen to auth state updates
+                supabaseClient.auth.onAuthStateChange((event, session) => {
+                    handleSession(session);
+                });
+            } else {
+                console.log("[Auth] Supabase not configured in .env. Running in mock/guest local auth mode.");
+                // Load local session if stored
+                const storedToken = localStorage.getItem('quantum_chess_mock_token');
+                const storedEmail = localStorage.getItem('quantum_chess_mock_email');
+                if (storedToken && storedEmail) {
+                    sessionToken = storedToken;
+                    myEmail = storedEmail;
+                    myElo = 1200;
+                    
+                    userEmailDisplay.textContent = myEmail;
+                    userEloDisplay.textContent = `${myElo} ELO`;
+                    
+                    authPanel.classList.add('hidden');
+                    menuPanel.classList.remove('hidden');
+                }
+            }
+        } catch (e) {
+            console.error("Failed to initialize Supabase auth:", e);
+        }
+    }
+
+    async function handleSession(session) {
+        if (session) {
+            sessionToken = session.access_token;
+            myEmail = session.user.email;
+            
+            userEmailDisplay.textContent = myEmail;
+            
+            // Retrieve ELO
+            try {
+                const res = await fetch('/api/state', { headers: getHeaders() });
+                const data = await res.json();
+                // Since ELO is returned in user context if authenticated
+                // Actually, let's look up using supabase profiles directly to be reactive
+                const profileRes = await supabaseClient.table('profiles').select('elo').eq('id', session.user.id).single();
+                if (profileRes.data) {
+                    myElo = profileRes.data.elo;
+                } else {
+                    myElo = 1200;
+                }
+            } catch (e) {
+                myElo = 1200;
+            }
+            
+            userEloDisplay.textContent = `${myElo} ELO`;
+            
+            authPanel.classList.add('hidden');
+            menuPanel.classList.remove('hidden');
+        } else {
+            sessionToken = null;
+            myEmail = null;
+            myElo = 1200;
+            
+            authPanel.classList.remove('hidden');
+            menuPanel.classList.add('hidden');
+            
+            leaveRoom();
+        }
+    }
+
+    // ── Local Mock Auth handlers ───────────────────────────────
+    function triggerMockLogin() {
+        const email = authEmail.value.trim();
+        if (!email) {
+            alert("Email required");
+            return;
+        }
+        
+        sessionToken = email === 'black@test.com' ? 'black-token' : 'white-token';
+        myEmail = email;
+        myElo = 1200;
+        
+        localStorage.setItem('quantum_chess_mock_token', sessionToken);
+        localStorage.setItem('quantum_chess_mock_email', myEmail);
+        
+        userEmailDisplay.textContent = myEmail;
+        userEloDisplay.textContent = `${myElo} ELO`;
+        
+        authPanel.classList.add('hidden');
+        menuPanel.classList.remove('hidden');
+    }
+
+    function triggerMockLogout() {
+        localStorage.removeItem('quantum_chess_mock_token');
+        localStorage.removeItem('quantum_chess_mock_email');
+        sessionToken = null;
+        myEmail = null;
+        myElo = 1200;
+        
+        authPanel.classList.remove('hidden');
+        menuPanel.classList.add('hidden');
+        leaveRoom();
+    }
+
+    // ── DOM Event Listeners ────────────────────────────────────
     resetBtn.addEventListener('click', resetGame);
     gameOverReset.addEventListener('click', resetGame);
+    lobbyBtn.addEventListener('click', leaveRoom);
 
+    // Custom Room Color Selection
+    colorButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+            colorButtons.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            selectedCreateColor = btn.dataset.color;
+        });
+    });
+
+    btnCreateRoom.addEventListener('click', createRoom);
+    btnJoinRoom.addEventListener('click', () => {
+        joinRoom(roomCodeInput.value);
+    });
+
+    btnMatchmake.addEventListener('click', startMatchmaking);
+    btnCancelMatchmake.addEventListener('click', cancelMatchmaking);
+
+    // Copy Room Code
+    copyRoomBtn.addEventListener('click', () => {
+        navigator.clipboard.writeText(gameId).then(() => {
+            const svg = copyRoomBtn.querySelector('svg');
+            copyRoomBtn.innerHTML = '✔';
+            setTimeout(() => {
+                copyRoomBtn.innerHTML = '';
+                copyRoomBtn.appendChild(svg);
+            }, 1500);
+        });
+    });
+
+    // Esc to cancel split
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
             selected = null;
@@ -512,7 +1110,100 @@
         }
     });
 
+    // Local / Pass & Play buttons
+    btnLocalPlay.addEventListener('click', () => {
+        lobbyOverlay.classList.add('hidden');
+        gameId = 'local';
+        myColor = null;
+        resetGame();
+    });
+
+    btnLocalPlayGuest.addEventListener('click', () => {
+        lobbyOverlay.classList.add('hidden');
+        gameId = 'local';
+        myColor = null;
+        resetGame();
+    });
+
+    // Auth Form Toggle & Submit
+    tabLogin.addEventListener('click', () => {
+        tabLogin.classList.add('active');
+        tabSignup.classList.remove('active');
+        currentAuthTab = 'login';
+        btnAuthSubmit.textContent = 'Log In';
+    });
+
+    tabSignup.addEventListener('click', () => {
+        tabSignup.classList.add('active');
+        tabLogin.classList.remove('active');
+        currentAuthTab = 'signup';
+        btnAuthSubmit.textContent = 'Sign Up';
+    });
+
+    authForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const email = authEmail.value.trim();
+        const password = authPassword.value.trim();
+        
+        authErrorMsg.classList.add('hidden');
+        btnAuthSubmit.disabled = true;
+        btnAuthSubmit.textContent = currentAuthTab === 'login' ? 'Logging in...' : 'Signing up...';
+
+        if (!isSupabaseConfigured) {
+            // Mock Login
+            setTimeout(() => {
+                triggerMockLogin();
+                btnAuthSubmit.disabled = false;
+            }, 500);
+            return;
+        }
+
+        try {
+            if (currentAuthTab === 'login') {
+                const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+                if (error) throw error;
+            } else {
+                const { error } = await supabaseClient.auth.signUp({ email, password });
+                if (error) throw error;
+                alert("Sign up successful! You can now log in.");
+                tabLogin.click();
+            }
+        } catch (err) {
+            authErrorMsg.textContent = err.message || "Authentication failed.";
+            authErrorMsg.classList.remove('hidden');
+        } finally {
+            btnAuthSubmit.disabled = false;
+            btnAuthSubmit.textContent = currentAuthTab === 'login' ? 'Log In' : 'Sign Up';
+        }
+    });
+
+    btnLogout.addEventListener('click', () => {
+        if (isSupabaseConfigured) {
+            supabaseClient.auth.signOut();
+        } else {
+            triggerMockLogout();
+        }
+    });
+
     // ── Init ───────────────────────────────────────────────────
-    fetchState();
+    initSupabase().then(() => {
+        // Retrieve active game session from local storage to reconnect
+        const savedRoomId = localStorage.getItem('quantum_chess_game_id');
+        const savedMyColor = localStorage.getItem('quantum_chess_my_color');
+        
+        if (savedRoomId && savedMyColor) {
+            gameId = savedRoomId;
+            myColor = savedMyColor;
+            
+            lobbyOverlay.classList.add('hidden');
+            
+            lastAnimatedMoveIndex = 0;
+            fetchState();
+            startPollingGame();
+        } else {
+            // Load local game first in the background
+            resetGame();
+        }
+    });
 
 })();

@@ -901,6 +901,9 @@ export class Board {
                     this.collapseRealQuantumAttacker(movingId);
                     this.board[toRow][toCol] = moving;
                     this.pieceIds[toRow][toCol] = movingId;
+                    if (special === "promote_q") {
+                        this.board[toRow][toCol] = this.turn === "white" ? "Q" : "q";
+                    }
                     this.board[fromRow][fromCol] = null;
                     this.pieceIds[fromRow][fromCol] = null;
                     result.capture_succeeded = false;
@@ -928,6 +931,9 @@ export class Board {
                 this.collapseRealQuantumAttacker(movingId);
                 this.board[toRow][toCol] = moving;
                 this.pieceIds[toRow][toCol] = movingId;
+                if (special === "promote_q") {
+                    this.board[toRow][toCol] = this.turn === "white" ? "Q" : "q";
+                }
                 this.board[fromRow][fromCol] = null;
                 this.pieceIds[fromRow][fromCol] = null;
                 result.capture_succeeded = true;

@@ -866,6 +866,8 @@ class Board:
                     self._collapse_real_quantum_attacker(moving_id)
                     self.board[tr][tc] = moving
                     self.piece_ids[tr][tc] = moving_id
+                    if special == 'promote_q':
+                        self.board[tr][tc] = 'Q' if self.turn == 'white' else 'q'
                     self.board[fr][fc] = None
                     self.piece_ids[fr][fc] = None
                     result['capture_succeeded'] = False
@@ -891,6 +893,8 @@ class Board:
                 self._collapse_real_quantum_attacker(moving_id)
                 self.board[tr][tc] = moving
                 self.piece_ids[tr][tc] = moving_id
+                if special == 'promote_q':
+                    self.board[tr][tc] = 'Q' if self.turn == 'white' else 'q'
                 self.board[fr][fc] = None
                 self.piece_ids[fr][fc] = None
                 result['capture_succeeded'] = True

@@ -14,17 +14,37 @@
     <div class="app">
         <!-- Header -->
         <header class="header">
-            <div class="logo">
-                <span class="logo-icon">♛</span>
-                <h1>Quantum Chess</h1>
+            <div class="logo-group">
+                <div class="logo">
+                    <span class="logo-icon">♛</span>
+                    <h1>Quantum Chess</h1>
+                </div>
+                <!-- Room info when online -->
+                <div id="room-info" class="room-info hidden">
+                    <span class="room-label">Room:</span>
+                    <span id="room-code" class="room-code">----</span>
+                    <button id="copy-room-btn" class="btn-copy" title="Copy Room Code">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                        </svg>
+                    </button>
+                    <span id="room-color-label" class="room-color-label">Spectator</span>
+                </div>
             </div>
-            <button id="reset-btn" class="btn-reset" title="New Game">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="23 4 23 10 17 10"></polyline>
-                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
-                </svg>
-                New Game
-            </button>
+            
+            <div class="header-buttons">
+                <button id="lobby-btn" class="btn-lobby-nav" title="Lobby Menu">
+                    Lobby Menu
+                </button>
+                <button id="reset-btn" class="btn-reset" title="Reset Game">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="23 4 23 10 17 10"></polyline>
+                        <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                    </svg>
+                    Reset Game
+                </button>
+            </div>
         </header>
 
         <!-- Main Content -->
@@ -63,6 +83,20 @@
 
             <!-- Center: Board -->
             <section class="board-container">
+                <!-- Players ELO info bar when in online game -->
+                <div id="players-info" class="players-info-container hidden">
+                    <div class="player-info-card" id="player-card-white">
+                        <span>⚪</span>
+                        <span class="player-card-email" id="player-email-white">White Player</span>
+                        <span class="player-card-elo" id="player-elo-white">(1200)</span>
+                    </div>
+                    <div class="player-info-card" id="player-card-black">
+                        <span>⚫</span>
+                        <span class="player-card-email" id="player-email-black">Black Player</span>
+                        <span class="player-card-elo" id="player-elo-black">(1200)</span>
+                    </div>
+                </div>
+
                 <div class="board-wrapper">
                     <div class="rank-labels">
                         <span>8</span><span>7</span><span>6</span><span>5</span>
@@ -120,6 +154,104 @@
         </div>
     </div>
 
+    <!-- Lobby / Matchmaking / Auth Overlay -->
+    <div id="lobby-overlay" class="overlay">
+        <div class="overlay-content lobby-content">
+            <h2 class="lobby-title">⚛ Quantum Chess ⚛</h2>
+            
+            <!-- Auth Form Card (When Logged Out) -->
+            <div id="auth-panel" class="auth-panel">
+                <p class="lobby-subtitle">Log in or Sign up to play online</p>
+                <div class="auth-tabs">
+                    <button id="tab-login" class="tab-btn active">Login</button>
+                    <button id="tab-signup" class="tab-btn">Sign Up</button>
+                </div>
+                <form id="auth-form" class="auth-form">
+                    <div class="input-group">
+                        <label for="auth-email">Email</label>
+                        <input type="email" id="auth-email" required placeholder="you@example.com">
+                    </div>
+                    <div class="input-group">
+                        <label for="auth-password">Password</label>
+                        <input type="password" id="auth-password" required placeholder="••••••••" minlength="6">
+                    </div>
+                    <button type="submit" id="btn-auth-submit" class="btn-lobby btn-primary">Log In</button>
+                </form>
+                <p id="auth-error-msg" class="auth-error-msg hidden"></p>
+                <div class="lobby-divider"><span>OR</span></div>
+                <button id="btn-local-play-guest" class="btn-lobby btn-secondary-outline">
+                    🎮 Play Local as Guest
+                </button>
+            </div>
+
+            <!-- Main Menu Panel (When Logged In) -->
+            <div id="menu-panel" class="menu-panel hidden">
+                <div class="user-badge">
+                    <span class="user-icon">👤</span>
+                    <span id="user-email-display">user@example.com</span>
+                    <span id="user-elo-display" class="user-elo-badge">1200 ELO</span>
+                    <button id="btn-logout" class="btn-logout" title="Log Out">Log Out</button>
+                </div>
+
+                <div class="lobby-options">
+                    <!-- Play Local -->
+                    <button id="btn-local-play" class="btn-lobby btn-secondary">
+                        🎮 Play Local (Pass & Play)
+                    </button>
+
+                    <div class="lobby-divider"><span>ONLINE MATCHMAKING</span></div>
+                    
+                    <!-- Find Match SBMM -->
+                    <button id="btn-matchmake" class="btn-lobby btn-primary">
+                        ⚡ Find Match (SBMM)
+                    </button>
+
+                    <div class="lobby-divider"><span>CUSTOM ROOMS</span></div>
+
+                    <!-- Custom Rooms Setup -->
+                    <div class="custom-rooms-container">
+                        <div class="create-section">
+                            <label>Create Custom Game Room:</label>
+                            <div class="color-select">
+                                <button id="color-white" class="btn-color active" data-color="white">White</button>
+                                <button id="color-random" class="btn-color" data-color="random">Random</button>
+                                <button id="color-black" class="btn-color" data-color="black">Black</button>
+                            </div>
+                            <button id="btn-create-room" class="btn-lobby btn-success">
+                                ✨ Create Custom Room
+                            </button>
+                        </div>
+                        
+                        <div class="join-section">
+                            <label for="room-code-input">Join Custom Room:</label>
+                            <div class="join-input-group">
+                                <input type="text" id="room-code-input" placeholder="ROOM CODE" maxlength="4">
+                                <button id="btn-join-room" class="btn-lobby btn-primary">Join Room</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Matchmaking Queue Waiting Panel -->
+            <div id="matchmake-panel" class="matchmake-panel hidden">
+                <div class="queue-spinner">
+                    <div class="radar-ping"></div>
+                    <span class="spinner-icon">⚛</span>
+                </div>
+                <h3 class="queue-title">Searching for Opponent...</h3>
+                <p class="queue-subtitle">Matching by ELO rating</p>
+                <div class="queue-stats">
+                    <div>Your ELO: <span id="queue-my-elo">1200</span></div>
+                    <div>ELO Range: <span id="queue-elo-range">±100</span></div>
+                    <div>Wait Time: <span id="queue-timer">0s</span></div>
+                </div>
+                <button id="btn-cancel-matchmake" class="btn-lobby btn-danger">Cancel Search</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="/static/app.js"></script>
 </body>
 </html>

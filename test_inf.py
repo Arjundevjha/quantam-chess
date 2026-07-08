@@ -1,5 +1,7 @@
-import sys
+import json
+import app as app_module
 from chess_engine import Board
+
 
 print("--- Test 1: Quantum King Immunity to Check ---")
 b1 = Board()
@@ -28,9 +30,6 @@ b1.split_piece(7, 4, tr, tc)
 assert b1.is_in_check('white') == False, "Quantum king should be immune to check"
 
 # Try to move the white king half INTO check
-# White king on e1 is quantum. Black Queen is on e8.
-# Move king to f1 (if it's e1).
-# Actually just try to generate legal moves. It should include moving along the e-file into the queen's path, or staying.
 legal_moves = b1.generate_legal_moves()
 print(f"White quantum king has {len(legal_moves)} legal moves.")
 assert len(legal_moves) > 0
@@ -55,19 +54,20 @@ assert res.get('quantum_capture_pending') == True
 assert b1.pending_capture['captured'] == 'K'
 assert b1.pending_capture['defender_quantum'] == True
 
-# Resolve capture until we get Heads (king dies) -> game over
-resolved = False
-for _ in range(20):
-    b1.pending_capture = {
-        'from': (0,4), 'to': (7,4), 'special': None, 'moving': 'q', 'moving_id': 2,
-        'captured': 'K', 'captured_id': 1, 'attacker_quantum': False, 'defender_quantum': True
-    }
-    r = b1.resolve_quantum_capture()
-    if r['capture_succeeded']:
-        assert b1.winner == 'black', "Black should win if White King is captured"
-        resolved = True
-        break
-assert resolved, "Should eventually roll heads and win the game"
+# Resolve capture with forced Heads (king dies) -> game over
+import random
+old_choice = random.choice
+random.choice = lambda x: 'heads'
+
+b1.pending_capture = {
+    'from': (0,4), 'to': (7,4), 'special': None, 'moving': 'q', 'moving_id': 2,
+    'captured': 'K', 'captured_id': 1, 'attacker_quantum': False, 'defender_quantum': True
+}
+r = b1.resolve_quantum_capture()
+random.choice = old_choice  # restore
+
+assert r['capture_succeeded']
+assert b1.winner == 'black', "Black should win if White King is captured"
 
 # Test 3: Double Coin Flip
 print("\n--- Test 3: Quantum vs Quantum Capture ---")
@@ -110,4 +110,118 @@ else:
     else:
         assert not r['capture_succeeded']
 
-print("All advanced mechanics tests PASS!")
+# API Integration Tests
+client = app_module.app.test_client()
+
+print("\n--- Test 4: API Config and Auth Fallbacks ---")
+# Test Config route
+resp = client.get('/api/config')
+assert resp.status_code == 200
+data = json.loads(resp.data)
+assert 'is_configured' in data
+
+# Test State route with X-Game-ID = local
+resp = client.get('/api/state', headers={'X-Game-ID': 'local'})
+assert resp.status_code == 200
+state = json.loads(resp.data)
+assert 'board' in state
+
+# Test room creation with mock token
+resp = client.post('/api/online/create', 
+                   headers={'Authorization': 'Bearer white-token'},
+                   data=json.dumps({'color': 'white'}),
+                   content_type='application/json')
+assert resp.status_code == 200
+room_data = json.loads(resp.data)
+game_id = room_data['game_id']
+assert room_data['color'] == 'white'
+assert game_id in app_module.games
+
+# Test joining a room
+resp = client.post('/api/online/join',
+                   headers={'Authorization': 'Bearer black-token'},
+                   data=json.dumps({'game_id': game_id}),
+                   content_type='application/json')
+assert resp.status_code == 200
+join_data = json.loads(resp.data)
+assert join_data['color'] == 'black'
+
+# Test spectator joining
+resp = client.post('/api/online/join',
+                   headers={'Authorization': 'Bearer spectator-token'},
+                   data=json.dumps({'game_id': game_id}),
+                   content_type='application/json')
+assert resp.status_code == 200
+spec_data = json.loads(resp.data)
+assert spec_data['color'] == 'spectator'
+
+print("\n--- Test 5: Authorization and Turns ---")
+# Move as White on White's turn
+resp = client.post('/api/move',
+                   headers={'X-Game-ID': game_id, 'Authorization': 'Bearer white-token'},
+                   data=json.dumps({'from': 'e2', 'to': 'e4'}),
+                   content_type='application/json')
+assert resp.status_code == 200
+
+# Try to move again as White out of turn (should fail)
+resp = client.post('/api/move',
+                   headers={'X-Game-ID': game_id, 'Authorization': 'Bearer white-token'},
+                   data=json.dumps({'from': 'e4', 'to': 'e5'}),
+                   content_type='application/json')
+assert resp.status_code == 403
+assert b"Not your turn" in resp.data
+
+# Move as Black (E7 to E5 is legal)
+resp = client.post('/api/move',
+                   headers={'X-Game-ID': game_id, 'Authorization': 'Bearer black-token'},
+                   data=json.dumps({'from': 'e7', 'to': 'e5'}),
+                   content_type='application/json')
+assert resp.status_code == 200
+
+# Spectator tries to move (should fail)
+resp = client.post('/api/move',
+                   headers={'X-Game-ID': game_id, 'Authorization': 'Bearer spectator-token'},
+                   data=json.dumps({'from': 'd2', 'to': 'd4'}),
+                   content_type='application/json')
+assert resp.status_code == 403
+
+print("\n--- Test 6: Skill-Based Matchmaking Queue ---")
+app_module.matchmaking_queue.clear()
+app_module.active_matches.clear()
+
+# User A joins
+resp = client.post('/api/matchmake/join', headers={'Authorization': 'Bearer player-a-token'})
+assert resp.status_code == 200
+assert json.loads(resp.data)['status'] == 'queued'
+assert len(app_module.matchmaking_queue) == 1
+
+# Check status (searching)
+resp = client.get('/api/matchmake/status', headers={'Authorization': 'Bearer player-a-token'})
+assert resp.status_code == 200
+assert json.loads(resp.data)['status'] == 'searching'
+
+# User B joins (triggers match dynamically on B's status check)
+resp = client.post('/api/matchmake/join', headers={'Authorization': 'Bearer player-b-token'})
+assert resp.status_code == 200
+
+# Poll status for B
+resp = client.get('/api/matchmake/status', headers={'Authorization': 'Bearer player-b-token'})
+assert resp.status_code == 200
+data_b = json.loads(resp.data)
+assert data_b['status'] == 'matched'
+m_game_id = data_b['game_id']
+
+# Verify User A gets matched to same room
+resp = client.get('/api/matchmake/status', headers={'Authorization': 'Bearer player-a-token'})
+assert resp.status_code == 200
+data_a = json.loads(resp.data)
+assert data_a['status'] == 'matched'
+assert data_a['game_id'] == m_game_id
+assert data_a['color'] != data_b['color']
+
+print("\n--- Test 7: ELO Calculation Check ---")
+assert app_module.calculate_elo_rating(1200, 1200, 1.0) == 1216
+assert app_module.calculate_elo_rating(1200, 1200, 0.0) == 1184
+assert app_module.calculate_elo_rating(1200, 1200, 0.5) == 1200
+
+print("All advanced mechanics, ELO and Matchmaking tests PASS!")
