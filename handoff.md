@@ -44,7 +44,11 @@ All generic, prompt-generated "AI Slop" aesthetics have been eradicated from bot
 
 ## 4. Verification & Testing Status
 - **Backend Test Suite (`test_inf.py`)**: 7/7 tests pass (Quantum king check immunity, king capture endgame, quantum vs quantum capture, API config fallbacks, authorization/turns, SBMM queue, ELO calculations).
-- **Visual E2E Verification**: Verified locally via `agent-browser` on `http://localhost:5000`, confirmed move execution, quantum split state rendering with `½` badges, entanglement vectors, and clean lobby modals.
+- **Flask API Route Tests**: 5/5 tests pass (`GET /`, `GET /api/state`, `POST /api/move`, `POST /api/split`, `POST /api/reset`).
+- **Client Engine & Vector Assets (`standalone/engine.js` & `standalone/pieces.js`)**: All Node.js ESM assertions pass for board state, move execution, superposition generation, and SVG vector rendering.
+- **Visual E2E Verification**: Verified locally via `agent-browser` across both frontends:
+  - Full-stack Flask app on `http://localhost:5000`: move execution, superposition splits with `½` probability badges, laser entanglement vectors, and modernized lobby modal.
+  - Standalone static app on `http://localhost:8000`: pawn captures, mini SVG vector piece rendering in captured trays, and algebraic move history tracking.
 
 ---
 
