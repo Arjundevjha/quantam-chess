@@ -3,11 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Quantum Chess — A chess variant with quantum piece splitting and probabilistic captures">
-    <title>♛ Quantum Chess</title>
+    <meta name="description" content="Quantum Chess — A tactical chess variant featuring superposition piece splitting and wavefunction collapse">
+    <title>Quantum Chess</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
@@ -16,15 +16,27 @@
         <header class="header">
             <div class="logo-group">
                 <div class="logo">
-                    <span class="logo-icon">♛</span>
-                    <h1>Quantum Chess</h1>
+                    <div class="logo-mark">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="3"/>
+                            <path d="M3 12h3M18 12h3M12 3v3M12 18v3"/>
+                            <ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(45 12 12)"/>
+                            <ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(-45 12 12)"/>
+                        </svg>
+                    </div>
+                    <div class="logo-text">
+                        <h1>Quantum Chess</h1>
+                        <span class="logo-sub">Precision Engine</span>
+                    </div>
                 </div>
+
                 <!-- Room info when online -->
                 <div id="room-info" class="room-info hidden">
-                    <span class="room-label">Room:</span>
+                    <span class="room-badge">MATCH</span>
+                    <span class="room-label">Room</span>
                     <span id="room-code" class="room-code">----</span>
-                    <button id="copy-room-btn" class="btn-copy" title="Copy Room Code">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <button id="copy-room-btn" class="btn-copy" title="Copy Room Code" aria-label="Copy Room Code">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
                             <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
                         </svg>
@@ -34,48 +46,71 @@
             </div>
             
             <div class="header-buttons">
-                <button id="lobby-btn" class="btn-lobby-nav" title="Lobby Menu">
-                    Lobby Menu
-                </button>
-                <button id="reset-btn" class="btn-reset" title="Reset Game">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="23 4 23 10 17 10"></polyline>
-                        <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                <button id="lobby-btn" class="btn-nav" title="Lobby Menu">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="3" width="7" height="7" rx="1"/>
+                        <rect x="14" y="3" width="7" height="7" rx="1"/>
+                        <rect x="14" y="14" width="7" height="7" rx="1"/>
+                        <rect x="3" y="14" width="7" height="7" rx="1"/>
                     </svg>
-                    Reset Game
+                    <span>Lobby</span>
+                </button>
+                <button id="reset-btn" class="btn-nav btn-reset" title="New Game">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                        <path d="M3 3v5h5"/>
+                    </svg>
+                    <span>New Game</span>
                 </button>
             </div>
         </header>
 
         <!-- Main Content -->
         <main class="main">
-            <!-- Left: Status + Captured -->
+            <!-- Left: Status + Actions + Captured -->
             <aside class="sidebar sidebar-left">
                 <div class="panel status-panel">
                     <div class="panel-header">
-                        <div class="status-dot" id="status-dot"></div>
-                        <span id="turn-label">White to move</span>
+                        <div class="status-indicator">
+                            <div class="status-dot" id="status-dot"></div>
+                        </div>
+                        <span id="turn-label" class="turn-label">White to move</span>
                     </div>
                     <div id="status-message" class="status-message"></div>
                 </div>
 
                 <!-- Quantum action panel -->
                 <div class="panel quantum-panel" id="quantum-panel" style="display:none;">
-                    <h3>⚛ Quantum Actions</h3>
-                    <button id="split-btn" class="btn-split" title="Split the selected piece into two quantum halves">
-                        ⚛ Split Piece
+                    <div class="panel-header-mini">
+                        <span class="panel-eyebrow">Superposition</span>
+                        <h3>Quantum Split</h3>
+                    </div>
+                    <button id="split-btn" class="btn-split" title="Split selected piece into two entangled states">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="3"/>
+                            <path d="M6 12a6 6 0 1 1 12 0 6 6 0 0 1-12 0Z"/>
+                            <path d="M12 2v4M12 18v4"/>
+                        </svg>
+                        <span>Split Piece (½|A⟩ + ½|B⟩)</span>
                     </button>
-                    <p class="quantum-hint" id="quantum-hint">Select a piece to split</p>
+                    <p class="quantum-hint" id="quantum-hint">Select a standard piece to split across two legal target squares.</p>
                 </div>
 
                 <div class="panel captured-panel">
+                    <span class="panel-eyebrow">Material</span>
                     <h3>Captured Pieces</h3>
                     <div class="captured-group">
-                        <label>By White</label>
+                        <div class="captured-header">
+                            <span class="captured-swatch white-swatch"></span>
+                            <label>White</label>
+                        </div>
                         <div id="captured-white" class="captured-pieces"></div>
                     </div>
                     <div class="captured-group">
-                        <label>By Black</label>
+                        <div class="captured-header">
+                            <span class="captured-swatch black-swatch"></span>
+                            <label>Black</label>
+                        </div>
                         <div id="captured-black" class="captured-pieces"></div>
                     </div>
                 </div>
@@ -86,13 +121,14 @@
                 <!-- Players ELO info bar when in online game -->
                 <div id="players-info" class="players-info-container hidden">
                     <div class="player-info-card" id="player-card-white">
-                        <span>⚪</span>
-                        <span class="player-card-email" id="player-email-white">White Player</span>
+                        <span class="player-color-pip white"></span>
+                        <span class="player-card-email" id="player-email-white">White</span>
                         <span class="player-card-elo" id="player-elo-white">(1200)</span>
                     </div>
+                    <div class="match-vs-divider">VS</div>
                     <div class="player-info-card" id="player-card-black">
-                        <span>⚫</span>
-                        <span class="player-card-email" id="player-email-black">Black Player</span>
+                        <span class="player-color-pip black"></span>
+                        <span class="player-card-email" id="player-email-black">Black</span>
                         <span class="player-card-elo" id="player-elo-black">(1200)</span>
                     </div>
                 </div>
@@ -121,9 +157,10 @@
             <!-- Right: Move History -->
             <aside class="sidebar sidebar-right">
                 <div class="panel history-panel">
+                    <span class="panel-eyebrow">Algebraic Log</span>
                     <h3>Move History</h3>
                     <div id="move-history" class="move-history">
-                        <div class="history-empty">No moves yet</div>
+                        <div class="history-empty">No moves recorded</div>
                     </div>
                 </div>
             </aside>
@@ -133,100 +170,152 @@
     <!-- Game Over Overlay -->
     <div id="game-over-overlay" class="overlay hidden">
         <div class="overlay-content">
-            <div id="game-over-icon" class="overlay-icon">♔</div>
-            <h2 id="game-over-title">Checkmate!</h2>
-            <p id="game-over-subtitle">White wins</p>
-            <button id="game-over-reset" class="btn-play-again">Play Again</button>
+            <div id="game-over-icon" class="overlay-icon">
+                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M2 4l3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/>
+                </svg>
+            </div>
+            <h2 id="game-over-title">Checkmate</h2>
+            <p id="game-over-subtitle">Game concluded.</p>
+            <button id="game-over-reset" class="btn-action-primary">Play Again</button>
         </div>
     </div>
 
-    <!-- Coin Flip Overlay -->
+    <!-- Quantum State Measurement / Collapse Overlay (Clean replacement for cartoon coin flip) -->
     <div id="coin-flip-overlay" class="overlay hidden">
-        <div class="overlay-content coin-flip-content">
-            <h2 class="coin-title">⚛ Quantum Capture!</h2>
-            <p id="coin-flip-desc" class="coin-desc">A quantum piece is involved...</p>
-            <div id="coin" class="coin">
-                <div class="coin-face coin-heads">👑</div>
-                <div class="coin-face coin-tails">👻</div>
+        <div class="overlay-content measurement-content">
+            <div class="measurement-badge">QUANTUM MEASUREMENT</div>
+            <h2 class="coin-title">Wavefunction Collapse</h2>
+            <p id="coin-flip-desc" class="coin-desc">Superposition state detected. Resolving probability density...</p>
+            
+            <div class="measurement-stage">
+                <div class="measurement-gauge">
+                    <div class="gauge-beam"></div>
+                    <div id="coin" class="coin measurement-reticle">
+                        <div class="coin-face coin-heads">
+                            <div class="state-bracket">|1⟩</div>
+                            <span class="state-desc">Present</span>
+                        </div>
+                        <div class="coin-face coin-tails">
+                            <div class="state-bracket">|0⟩</div>
+                            <span class="state-desc">Vacant</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="gauge-scale">
+                    <span>|ψ⟩ = 50%</span>
+                    <span>P = 0.50</span>
+                </div>
             </div>
+
             <p id="coin-result-text" class="coin-result-text"></p>
-            <button id="coin-flip-btn" class="btn-coin-flip">Flip the Coin</button>
+            <button id="coin-flip-btn" class="btn-action-primary">Measure State</button>
         </div>
     </div>
 
     <!-- Lobby / Matchmaking / Auth Overlay -->
     <div id="lobby-overlay" class="overlay">
         <div class="overlay-content lobby-content">
-            <h2 class="lobby-title">⚛ Quantum Chess ⚛</h2>
+            <div class="lobby-brand">
+                <div class="logo-mark mini">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="3"/>
+                        <ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(45 12 12)"/>
+                        <ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(-45 12 12)"/>
+                    </svg>
+                </div>
+                <h2 class="lobby-title">Quantum Chess</h2>
+            </div>
             
             <!-- Auth Form Card (When Logged Out) -->
             <div id="auth-panel" class="auth-panel">
-                <p class="lobby-subtitle">Log in or Sign up to play online</p>
+                <p class="lobby-subtitle">Sign in to synchronize ELO and ranked matchmaking</p>
                 <div class="auth-tabs">
-                    <button id="tab-login" class="tab-btn active">Login</button>
-                    <button id="tab-signup" class="tab-btn">Sign Up</button>
+                    <button id="tab-login" class="tab-btn active">Sign In</button>
+                    <button id="tab-signup" class="tab-btn">Register</button>
                 </div>
                 <form id="auth-form" class="auth-form">
                     <div class="input-group">
                         <label for="auth-email">Email</label>
-                        <input type="email" id="auth-email" required placeholder="you@example.com">
+                        <input type="email" id="auth-email" required placeholder="player@domain.com">
                     </div>
                     <div class="input-group">
                         <label for="auth-password">Password</label>
                         <input type="password" id="auth-password" required placeholder="••••••••" minlength="6">
                     </div>
-                    <button type="submit" id="btn-auth-submit" class="btn-lobby btn-primary">Log In</button>
+                    <button type="submit" id="btn-auth-submit" class="btn-lobby btn-primary">Sign In</button>
                 </form>
                 <p id="auth-error-msg" class="auth-error-msg hidden"></p>
-                <div class="lobby-divider"><span>OR</span></div>
-                <button id="btn-local-play-guest" class="btn-lobby btn-secondary-outline">
-                    🎮 Play Local as Guest
+                <div class="lobby-divider"><span>OR CONTINUE LOCALLY</span></div>
+                <button id="btn-local-play-guest" class="btn-lobby btn-secondary">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                        <circle cx="9" cy="7" r="4"></circle>
+                        <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                        <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                    </svg>
+                    <span>Pass & Play as Guest</span>
                 </button>
             </div>
 
             <!-- Main Menu Panel (When Logged In) -->
             <div id="menu-panel" class="menu-panel hidden">
                 <div class="user-badge">
-                    <span class="user-icon">👤</span>
-                    <span id="user-email-display">user@example.com</span>
+                    <div class="user-avatar">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                            <circle cx="12" cy="7" r="4"/>
+                        </svg>
+                    </div>
+                    <span id="user-email-display">player@domain.com</span>
                     <span id="user-elo-display" class="user-elo-badge">1200 ELO</span>
-                    <button id="btn-logout" class="btn-logout" title="Log Out">Log Out</button>
+                    <button id="btn-logout" class="btn-logout" title="Log Out">Sign Out</button>
                 </div>
 
                 <div class="lobby-options">
-                    <!-- Play Local -->
                     <button id="btn-local-play" class="btn-lobby btn-secondary">
-                        🎮 Play Local (Pass & Play)
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                            <circle cx="9" cy="7" r="4"/>
+                            <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+                            <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                        </svg>
+                        <span>Local Pass & Play</span>
                     </button>
 
-                    <div class="lobby-divider"><span>ONLINE MATCHMAKING</span></div>
+                    <div class="lobby-divider"><span>ONLINE COMPETITIVE</span></div>
                     
-                    <!-- Find Match SBMM -->
                     <button id="btn-matchmake" class="btn-lobby btn-primary">
-                        ⚡ Find Match (SBMM)
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M2 12h4l3 9 4-18 3 9h6"/>
+                        </svg>
+                        <span>Ranked Matchmaking (SBMM)</span>
                     </button>
 
                     <div class="lobby-divider"><span>CUSTOM ROOMS</span></div>
 
-                    <!-- Custom Rooms Setup -->
                     <div class="custom-rooms-container">
                         <div class="create-section">
-                            <label>Create Custom Game Room:</label>
+                            <label>Host Room:</label>
                             <div class="color-select">
                                 <button id="color-white" class="btn-color active" data-color="white">White</button>
                                 <button id="color-random" class="btn-color" data-color="random">Random</button>
                                 <button id="color-black" class="btn-color" data-color="black">Black</button>
                             </div>
-                            <button id="btn-create-room" class="btn-lobby btn-success">
-                                ✨ Create Custom Room
+                            <button id="btn-create-room" class="btn-lobby btn-secondary">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <line x1="12" y1="5" x2="12" y2="19"/>
+                                    <line x1="5" y1="12" x2="19" y2="12"/>
+                                </svg>
+                                <span>Create Room</span>
                             </button>
                         </div>
                         
                         <div class="join-section">
-                            <label for="room-code-input">Join Custom Room:</label>
+                            <label for="room-code-input">Join Room:</label>
                             <div class="join-input-group">
-                                <input type="text" id="room-code-input" placeholder="ROOM CODE" maxlength="4">
-                                <button id="btn-join-room" class="btn-lobby btn-primary">Join Room</button>
+                                <input type="text" id="room-code-input" placeholder="CODE" maxlength="4">
+                                <button id="btn-join-room" class="btn-lobby btn-primary">Join</button>
                             </div>
                         </div>
                     </div>
@@ -235,16 +324,21 @@
 
             <!-- Matchmaking Queue Waiting Panel -->
             <div id="matchmake-panel" class="matchmake-panel hidden">
-                <div class="queue-spinner">
-                    <div class="radar-ping"></div>
-                    <span class="spinner-icon">⚛</span>
+                <div class="queue-scanner">
+                    <div class="scanner-ring"></div>
+                    <div class="scanner-core">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="3"/>
+                            <path d="M2 12h4l3 9 4-18 3 9h6"/>
+                        </svg>
+                    </div>
                 </div>
-                <h3 class="queue-title">Searching for Opponent...</h3>
-                <p class="queue-subtitle">Matching by ELO rating</p>
+                <h3 class="queue-title">Searching for Opponent</h3>
+                <p class="queue-subtitle">Filtering by skill-based rating (SBMM)</p>
                 <div class="queue-stats">
-                    <div>Your ELO: <span id="queue-my-elo">1200</span></div>
-                    <div>ELO Range: <span id="queue-elo-range">±100</span></div>
-                    <div>Wait Time: <span id="queue-timer">0s</span></div>
+                    <div>Rating <span id="queue-my-elo">1200</span></div>
+                    <div>Window <span id="queue-elo-range">±100</span></div>
+                    <div>Elapsed <span id="queue-timer">0s</span></div>
                 </div>
                 <button id="btn-cancel-matchmake" class="btn-lobby btn-danger">Cancel Search</button>
             </div>
@@ -252,6 +346,7 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="/static/pieces.js"></script>
     <script src="/static/app.js"></script>
 </body>
 </html>
