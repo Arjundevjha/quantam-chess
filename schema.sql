@@ -2,7 +2,12 @@
 create table public.profiles (
   id uuid references auth.users on delete cascade primary key,
   email text unique,
-  elo integer default 1200 not null
+  elo integer default 1200 not null,
+  peak_elo integer default 1200 not null,
+  wins integer default 0 not null,
+  losses integer default 0 not null,
+  draws integer default 0 not null,
+  games_played integer default 0 not null
 );
 
 -- Enable Row Level Security (RLS)

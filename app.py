@@ -48,6 +48,83 @@ games = {}
 matchmaking_queue = []
 active_matches = {}
 
+# Seed initial leaderboard profiles for competitive atmosphere
+SEED_PROFILES = {
+    "seed-singularity-1": {
+        "id": "seed-singularity-1",
+        "email": "grandmaster@quantum.net",
+        "elo": 1940,
+        "peak_elo": 1985,
+        "wins": 142,
+        "losses": 28,
+        "draws": 15,
+        "games_played": 185
+    },
+    "seed-singularity-2": {
+        "id": "seed-singularity-2",
+        "email": "schrodinger@phys.org",
+        "elo": 1825,
+        "peak_elo": 1860,
+        "wins": 115,
+        "losses": 34,
+        "draws": 12,
+        "games_played": 161
+    },
+    "seed-master-1": {
+        "id": "seed-master-1",
+        "email": "dirac@cambridge.ac.uk",
+        "elo": 1720,
+        "peak_elo": 1750,
+        "wins": 94,
+        "losses": 38,
+        "draws": 10,
+        "games_played": 142
+    },
+    "seed-master-2": {
+        "id": "seed-master-2",
+        "email": "bohr@copenhagen.edu",
+        "elo": 1665,
+        "peak_elo": 1690,
+        "wins": 82,
+        "losses": 41,
+        "draws": 14,
+        "games_played": 137
+    },
+    "seed-expert-1": {
+        "id": "seed-expert-1",
+        "email": "heisenberg@uncertainty.io",
+        "elo": 1540,
+        "peak_elo": 1575,
+        "wins": 65,
+        "losses": 39,
+        "draws": 8,
+        "games_played": 112
+    },
+    "seed-expert-2": {
+        "id": "seed-expert-2",
+        "email": "feynman@caltech.edu",
+        "elo": 1480,
+        "peak_elo": 1510,
+        "wins": 58,
+        "losses": 44,
+        "draws": 9,
+        "games_played": 111
+    },
+    "seed-established-1": {
+        "id": "seed-established-1",
+        "email": "planck@quanta.de",
+        "elo": 1340,
+        "peak_elo": 1380,
+        "wins": 42,
+        "losses": 36,
+        "draws": 6,
+        "games_played": 84
+    },
+}
+
+for sid, sprof in SEED_PROFILES.items():
+    in_memory_profiles[sid] = dict(sprof)
+
 # Default local game board
 local_game = Board()
 
@@ -55,6 +132,41 @@ WEB_PIECES = {
     'K': '♚', 'Q': '♛', 'R': '♜', 'B': '♝', 'N': '♞', 'P': '♟',
     'k': '♚', 'q': '♛', 'r': '♜', 'b': '♝', 'n': '♞', 'p': '♟',
 }
+
+# Competitive Time Controls
+TIME_CONTROLS = {
+    'rapid': {'name': 'Rapid 10+0', 'initial': 600.0, 'increment': 0.0},
+    'blitz_5_0': {'name': 'Blitz 5+0', 'initial': 300.0, 'increment': 0.0},
+    'blitz_3_2': {'name': 'Blitz 3+2', 'initial': 180.0, 'increment': 2.0},
+    'bullet_1_1': {'name': 'Bullet 1+1', 'initial': 60.0, 'increment': 1.0},
+    'untimed': {'name': 'Untimed', 'initial': 0.0, 'increment': 0.0},
+}
+
+
+def get_rank_tier(elo):
+    """Return competitive division, tier name, styling class and badge icon."""
+    if elo >= 1800:
+        return {"name": "Singularity", "division": "Grandmaster", "class": "tier-singularity", "min": 1800, "max": None, "icon": "◈"}
+    elif elo >= 1600:
+        return {"name": "Quantum Master", "division": "Master", "class": "tier-master", "min": 1600, "max": 1799, "icon": "◆"}
+    elif elo >= 1400:
+        return {"name": "Interference", "division": "Expert", "class": "tier-expert", "min": 1400, "max": 1599, "icon": "◇"}
+    elif elo >= 1200:
+        return {"name": "Entangled", "division": "Established", "class": "tier-established", "min": 1200, "max": 1399, "icon": "○"}
+    elif elo >= 1000:
+        return {"name": "Superposition", "division": "Developing", "class": "tier-developing", "min": 1000, "max": 1199, "icon": "◐"}
+    else:
+        return {"name": "Classical State", "division": "Novice", "class": "tier-novice", "min": 0, "max": 999, "icon": "●"}
+
+
+def get_dynamic_k_factor(games_played, elo):
+    """Dynamic K-factor: higher for placement games, stable for veterans/masters."""
+    if games_played < 10:
+        return 40
+    elif elo >= 1600:
+        return 16
+    else:
+        return 24
 
 
 def square_to_algebraic(row, col):
@@ -67,35 +179,132 @@ def algebraic_to_square(s):
     return (row, col)
 
 
+def get_user_profile(user_id, email):
+    """Fetch complete player dossier including stats, tier, and win rate."""
+    if not is_supabase_configured:
+        p = in_memory_profiles.setdefault(user_id, {
+            "id": user_id,
+            "email": email,
+            "elo": 1200,
+            "peak_elo": 1200,
+            "wins": 0,
+            "losses": 0,
+            "draws": 0,
+            "games_played": 0
+        })
+        p.setdefault("peak_elo", p.get("elo", 1200))
+        p.setdefault("wins", 0)
+        p.setdefault("losses", 0)
+        p.setdefault("draws", 0)
+        p.setdefault("games_played", 0)
+        p["tier"] = get_rank_tier(p["elo"])
+        p["win_rate"] = round(p["wins"] / p["games_played"] * 100, 1) if p["games_played"] > 0 else 0.0
+        return p
+
+    try:
+        res = supabase.table("profiles").select("*").eq("id", user_id).execute()
+        if res.data and len(res.data) > 0:
+            row = res.data[0]
+            row.setdefault("peak_elo", row.get("elo", 1200))
+            row.setdefault("wins", 0)
+            row.setdefault("losses", 0)
+            row.setdefault("draws", 0)
+            row.setdefault("games_played", 0)
+            row["tier"] = get_rank_tier(row["elo"])
+            row["win_rate"] = round(row["wins"] / row["games_played"] * 100, 1) if row["games_played"] > 0 else 0.0
+            return row
+        else:
+            supabase_admin.table("profiles").upsert({
+                "id": user_id, "email": email, "elo": 1200, "peak_elo": 1200,
+                "wins": 0, "losses": 0, "draws": 0, "games_played": 0
+            }).execute()
+            return {
+                "id": user_id, "email": email, "elo": 1200, "peak_elo": 1200,
+                "wins": 0, "losses": 0, "draws": 0, "games_played": 0,
+                "tier": get_rank_tier(1200), "win_rate": 0.0
+            }
+    except Exception as e:
+        print(f"[DB Error fetching profile] {e}")
+        return {
+            "id": user_id, "email": email, "elo": 1200, "peak_elo": 1200,
+            "wins": 0, "losses": 0, "draws": 0, "games_played": 0,
+            "tier": get_rank_tier(1200), "win_rate": 0.0
+        }
+
+
 def get_user_elo(user_id, email):
     """Fetch user ELO rating from profiles table or fallback."""
-    if not is_supabase_configured:
-        return in_memory_profiles.setdefault(user_id, {"email": email, "elo": 1200})["elo"]
-    try:
-        res = supabase.table("profiles").select("elo").eq("id", user_id).execute()
-        if res.data and len(res.data) > 0:
-            return res.data[0]["elo"]
-        else:
-            # Create profile if not found
-            supabase_admin.table("profiles").upsert({"id": user_id, "email": email, "elo": 1200}).execute()
-            return 1200
-    except Exception as e:
-        print(f"[DB Error fetching ELO] {e}")
-        return 1200
+    prof = get_user_profile(user_id, email)
+    return prof.get("elo", 1200)
 
 
 def update_user_elo(user_id, new_elo):
     """Update user ELO in database or in-memory profiles."""
     if not is_supabase_configured:
         if user_id in in_memory_profiles:
-            in_memory_profiles[user_id]["elo"] = new_elo
+            p = in_memory_profiles[user_id]
+            p["elo"] = new_elo
+            p["peak_elo"] = max(p.get("peak_elo", new_elo), new_elo)
         return True
     try:
-        supabase_admin.table("profiles").update({"elo": new_elo}).eq("id", user_id).execute()
+        supabase_admin.table("profiles").update({
+            "elo": new_elo
+        }).eq("id", user_id).execute()
         return True
     except Exception as e:
         print(f"[DB Error updating ELO] {e}")
         return False
+
+
+def record_match_result(white_uid, black_uid, result, new_white_elo, new_black_elo):
+    """Update matches, wins, losses, draws, and peak ELO for both competitors."""
+    w_prof = in_memory_profiles.get(white_uid)
+    b_prof = in_memory_profiles.get(black_uid)
+
+    if w_prof:
+        w_prof["elo"] = new_white_elo
+        w_prof["peak_elo"] = max(w_prof.get("peak_elo", new_white_elo), new_white_elo)
+        w_prof["games_played"] = w_prof.get("games_played", 0) + 1
+        if result == 'white':
+            w_prof["wins"] = w_prof.get("wins", 0) + 1
+        elif result == 'black':
+            w_prof["losses"] = w_prof.get("losses", 0) + 1
+        else:
+            w_prof["draws"] = w_prof.get("draws", 0) + 1
+
+    if b_prof:
+        b_prof["elo"] = new_black_elo
+        b_prof["peak_elo"] = max(b_prof.get("peak_elo", new_black_elo), new_black_elo)
+        b_prof["games_played"] = b_prof.get("games_played", 0) + 1
+        if result == 'black':
+            b_prof["wins"] = b_prof.get("wins", 0) + 1
+        elif result == 'white':
+            b_prof["losses"] = b_prof.get("losses", 0) + 1
+        else:
+            b_prof["draws"] = b_prof.get("draws", 0) + 1
+
+    if is_supabase_configured:
+        try:
+            if w_prof:
+                supabase_admin.table("profiles").update({
+                    "elo": new_white_elo,
+                    "peak_elo": w_prof["peak_elo"],
+                    "wins": w_prof["wins"],
+                    "losses": w_prof["losses"],
+                    "draws": w_prof["draws"],
+                    "games_played": w_prof["games_played"]
+                }).eq("id", white_uid).execute()
+            if b_prof:
+                supabase_admin.table("profiles").update({
+                    "elo": new_black_elo,
+                    "peak_elo": b_prof["peak_elo"],
+                    "wins": b_prof["wins"],
+                    "losses": b_prof["losses"],
+                    "draws": b_prof["draws"],
+                    "games_played": b_prof["games_played"]
+                }).eq("id", black_uid).execute()
+        except Exception as e:
+            print(f"[DB Error updating match result] {e}")
 
 
 def get_authenticated_user():
@@ -116,12 +325,14 @@ def get_authenticated_user():
         else:
             uid = f"mock-user-{token[:8]}"
             email = f"player_{token[:6]}@local.com"
-        return {"id": uid, "email": email, "elo": get_user_elo(uid, email)}
+        prof = get_user_profile(uid, email)
+        return {"id": uid, "email": email, "elo": prof["elo"], "profile": prof}
 
     try:
         user_resp = supabase.auth.get_user(token)
         user = user_resp.user
-        return {"id": user.id, "email": user.email, "elo": get_user_elo(user.id, user.email)}
+        prof = get_user_profile(user.id, user.email)
+        return {"id": user.id, "email": user.email, "elo": prof["elo"], "profile": prof}
     except Exception as e:
         print(f"[Auth Error] Verification failed: {e}")
         return None
@@ -167,6 +378,42 @@ def check_reset_authorization(room, user):
     return True, None
 
 
+def update_clocks(room, move_made=False):
+    """Tick active chess clock and handle timeout flag-fall win condition."""
+    clocks = room.get('clocks')
+    if not clocks or clocks.get('control') == 'untimed' or clocks.get('timed_out'):
+        return
+
+    board = room['board']
+    if board.winner or board.is_stalemate():
+        return
+
+    now = time.time()
+    if not clocks.get('active'):
+        if move_made:
+            clocks['active'] = True
+            clocks['last_tick'] = now
+        return
+
+    elapsed = max(0.0, now - clocks.get('last_tick', now))
+    turn = board.turn  # The player whose turn it currently is (or was before move)
+
+    if elapsed > 0 and turn in ('white', 'black'):
+        clocks[turn] = max(0.0, clocks[turn] - elapsed)
+        if clocks[turn] <= 0:
+            clocks['timed_out'] = turn
+            board.winner = 'black' if turn == 'white' else 'white'
+            room['win_reason'] = f'Flag-fall: {turn.capitalize()} ran out of time.'
+            process_elo_if_completed(room)
+            return
+
+    clocks['last_tick'] = now
+    if move_made:
+        # Give increment to the player who just moved
+        moved_player = 'black' if turn == 'white' else 'white'
+        clocks[moved_player] += clocks.get('increment', 0.0)
+
+
 def process_elo_if_completed(room):
     board = room['board']
     if room['game_id'] == 'local':
@@ -179,21 +426,28 @@ def process_elo_if_completed(room):
         if not white_uid or not black_uid:
             return
 
-        white_elo = get_user_elo(white_uid, room['players_meta']['white']['email'])
-        black_elo = get_user_elo(black_uid, room['players_meta']['black']['email'])
+        w_prof = get_user_profile(white_uid, room['players_meta']['white']['email'])
+        b_prof = get_user_profile(black_uid, room['players_meta']['black']['email'])
+        white_elo = w_prof['elo']
+        black_elo = b_prof['elo']
 
         if board.winner == 'white':
             score_w, score_b = 1.0, 0.0
+            res = 'white'
         elif board.winner == 'black':
             score_w, score_b = 0.0, 1.0
+            res = 'black'
         else:
             score_w, score_b = 0.5, 0.5
+            res = 'draw'
 
-        new_white_elo = calculate_elo_rating(white_elo, black_elo, score_w)
-        new_black_elo = calculate_elo_rating(black_elo, white_elo, score_b)
+        k_w = get_dynamic_k_factor(w_prof.get('games_played', 0), white_elo)
+        k_b = get_dynamic_k_factor(b_prof.get('games_played', 0), black_elo)
 
-        update_user_elo(white_uid, new_white_elo)
-        update_user_elo(black_uid, new_black_elo)
+        new_white_elo = calculate_elo_rating(white_elo, black_elo, score_w, k=k_w)
+        new_black_elo = calculate_elo_rating(black_elo, white_elo, score_b, k=k_b)
+
+        record_match_result(white_uid, black_uid, res, new_white_elo, new_black_elo)
 
         w_diff = new_white_elo - white_elo
         b_diff = new_black_elo - black_elo
@@ -204,7 +458,11 @@ def process_elo_if_completed(room):
         room['latest_flip'] = room.get('latest_flip') or {}
         room['latest_flip']['elo_changes'] = {
             'white': f"{new_white_elo} ({'+' if w_diff >= 0 else ''}{w_diff})",
-            'black': f"{new_black_elo} ({'+' if b_diff >= 0 else ''}{b_diff})"
+            'black': f"{new_black_elo} ({'+' if b_diff >= 0 else ''}{b_diff})",
+            'white_diff': w_diff,
+            'black_diff': b_diff,
+            'white_tier': get_rank_tier(new_white_elo),
+            'black_tier': get_rank_tier(new_black_elo),
         }
         room['elo_processed'] = True
 
@@ -355,6 +613,10 @@ def get_board_state(game_board, room=None):
             'white': room['players_meta']['white'],
             'black': room['players_meta']['black']
         }
+        state['clocks'] = room.get('clocks')
+        state['draw_offer'] = room.get('draw_offer')
+        state['rematch_offer'] = room.get('rematch_offer')
+        state['win_reason'] = room.get('win_reason')
 
     return state
 
@@ -381,6 +643,8 @@ def api_state():
     room = games.get(game_id)
     if not room:
         return jsonify({'error': 'Game room not found.'}), 404
+
+    update_clocks(room, move_made=False)
     return jsonify(get_board_state(room['board'], room))
 
 
@@ -412,11 +676,16 @@ def api_move():
     if not ok:
         return jsonify(err_resp[0]), err_resp[1]
 
+    update_clocks(room, move_made=False)
+    if room.get('clocks', {}).get('timed_out'):
+        return jsonify({'error': 'Time expired!'}), 400
+
     board = room['board']
     result = board.make_move(from_sq, to_sq)
     if result is False:
         return jsonify({'error': 'Illegal move'}), 400
 
+    update_clocks(room, move_made=True)
     process_elo_if_completed(room)
     return jsonify(get_board_state(board, room))
 
@@ -449,11 +718,16 @@ def api_split():
     if not ok:
         return jsonify(err_resp[0]), err_resp[1]
 
+    update_clocks(room, move_made=False)
+    if room.get('clocks', {}).get('timed_out'):
+        return jsonify({'error': 'Time expired!'}), 400
+
     board = room['board']
     ok = board.split_piece(r, c, tr, tc)
     if not ok:
         return jsonify({'error': 'Cannot split here'}), 400
 
+    update_clocks(room, move_made=True)
     return jsonify(get_board_state(board, room))
 
 
@@ -522,13 +796,29 @@ def api_create_room():
     if not user:
         return jsonify({'error': 'Unauthorized. Please login first.'}), 401
 
-    data = request.get_json() or {}
+    data = request.get_json(silent=True) or {}
     host_color = data.get('color', 'random')
     if host_color not in ('white', 'black', 'random'):
         return jsonify({'error': 'Invalid color'}), 400
 
     if host_color == 'random':
         host_color = random.choice(['white', 'black'])
+
+    tc_key = data.get('time_control', 'rapid')
+    if tc_key not in TIME_CONTROLS:
+        tc_key = 'rapid'
+    tc_info = TIME_CONTROLS[tc_key]
+
+    clocks = {
+        'control': tc_key,
+        'name': tc_info['name'],
+        'white': tc_info['initial'],
+        'black': tc_info['initial'],
+        'increment': tc_info['increment'],
+        'last_tick': time.time(),
+        'active': False,
+        'timed_out': None
+    }
 
     game_id = ''.join(random.choices(string.ascii_uppercase + string.digits, k=4))
     while game_id in games:
@@ -545,13 +835,19 @@ def api_create_room():
             host_color: {'email': user['email'], 'elo': user['elo']},
             ('black' if host_color == 'white' else 'white'): None
         },
+        'clocks': clocks,
+        'draw_offer': None,
+        'rematch_offer': None,
+        'win_reason': None,
+        'chat': [],
         'latest_flip': None,
         'elo_processed': False,
         'created_at': time.time()
     }
     return jsonify({
         'game_id': game_id,
-        'color': host_color
+        'color': host_color,
+        'time_control': tc_key
     })
 
 
@@ -562,7 +858,7 @@ def api_join_room():
     if not user:
         return jsonify({'error': 'Unauthorized. Please login first.'}), 401
 
-    data = request.get_json() or {}
+    data = request.get_json(silent=True) or {}
     game_id = data.get('game_id', '').strip().upper()
     if not game_id or game_id not in games:
         return jsonify({'error': 'Game room not found.'}), 404
@@ -592,11 +888,247 @@ def api_join_room():
     })
 
 
+@app.route('/api/online/resign', methods=['POST'])
+def api_resign():
+    game_id = request.headers.get("X-Game-ID")
+    room = games.get(game_id)
+    if not room:
+        return jsonify({'error': 'Game room not found.'}), 404
+
+    user = get_authenticated_user()
+    if not user:
+        return jsonify({'error': 'Unauthorized. Please login first.'}), 401
+
+    player_color = None
+    for color, uid in room['players'].items():
+        if uid == user['id']:
+            player_color = color
+            break
+
+    if not player_color:
+        return jsonify({'error': 'You are not a player in this room.'}), 403
+
+    board = room['board']
+    if board.winner or board.is_stalemate():
+        return jsonify({'error': 'Game is already finished.'}), 400
+
+    winner_color = 'black' if player_color == 'white' else 'white'
+    board.winner = winner_color
+    room['win_reason'] = f'Resignation by {player_color.capitalize()}'
+    process_elo_if_completed(room)
+
+    return jsonify(get_board_state(board, room))
+
+
+@app.route('/api/online/draw', methods=['POST'])
+def api_draw():
+    game_id = request.headers.get("X-Game-ID")
+    room = games.get(game_id)
+    if not room:
+        return jsonify({'error': 'Game room not found.'}), 404
+
+    user = get_authenticated_user()
+    if not user:
+        return jsonify({'error': 'Unauthorized. Please login first.'}), 401
+
+    player_color = None
+    for color, uid in room['players'].items():
+        if uid == user['id']:
+            player_color = color
+            break
+
+    if not player_color:
+        return jsonify({'error': 'You are not a player in this room.'}), 403
+
+    board = room['board']
+    if board.winner or board.is_stalemate():
+        return jsonify({'error': 'Game is already finished.'}), 400
+
+    data = request.get_json(silent=True) or {}
+    action = data.get('action')  # 'offer', 'accept', 'decline'
+
+    if action == 'offer':
+        room['draw_offer'] = player_color
+        return jsonify({'status': 'offered', 'color': player_color})
+    elif action == 'decline':
+        room['draw_offer'] = None
+        return jsonify({'status': 'declined'})
+    elif action == 'accept':
+        if room.get('draw_offer') and room['draw_offer'] != player_color:
+            board.winner = None
+            room['win_reason'] = 'Mutual Draw Agreement'
+            process_elo_if_completed(room)
+            room['draw_offer'] = None
+            return jsonify(get_board_state(board, room))
+        return jsonify({'error': 'No active draw offer from opponent.'}), 400
+
+    return jsonify({'error': 'Invalid action'}), 400
+
+
+@app.route('/api/online/rematch', methods=['POST'])
+def api_rematch():
+    game_id = request.headers.get("X-Game-ID")
+    room = games.get(game_id)
+    if not room:
+        return jsonify({'error': 'Game room not found.'}), 404
+
+    user = get_authenticated_user()
+    if not user:
+        return jsonify({'error': 'Unauthorized. Please login first.'}), 401
+
+    player_color = None
+    for color, uid in room['players'].items():
+        if uid == user['id']:
+            player_color = color
+            break
+
+    if not player_color:
+        return jsonify({'error': 'You are not a player in this room.'}), 403
+
+    data = request.get_json(silent=True) or {}
+    action = data.get('action', 'offer')
+
+    if action == 'offer':
+        room['rematch_offer'] = player_color
+        return jsonify({'status': 'offered', 'color': player_color})
+    elif action == 'accept':
+        if room.get('rematch_offer') and room['rematch_offer'] != player_color:
+            # Rematch accepted: swap player colors and reset state
+            w_uid = room['players']['white']
+            b_uid = room['players']['black']
+            w_meta = room['players_meta']['white']
+            b_meta = room['players_meta']['black']
+
+            room['players']['white'] = b_uid
+            room['players']['black'] = w_uid
+            room['players_meta']['white'] = b_meta
+            room['players_meta']['black'] = w_meta
+            room['board'] = Board()
+            room['elo_processed'] = False
+            room['latest_flip'] = None
+            room['draw_offer'] = None
+            room['rematch_offer'] = None
+            room['win_reason'] = None
+
+            # Reset clocks
+            clocks = room.get('clocks')
+            if clocks:
+                tc_info = TIME_CONTROLS.get(clocks.get('control', 'rapid'), TIME_CONTROLS['rapid'])
+                clocks['white'] = tc_info['initial']
+                clocks['black'] = tc_info['initial']
+                clocks['active'] = False
+                clocks['timed_out'] = None
+                clocks['last_tick'] = time.time()
+
+            active_matches[w_uid] = {'game_id': game_id, 'color': 'black'}
+            active_matches[b_uid] = {'game_id': game_id, 'color': 'white'}
+
+            return jsonify(get_board_state(room['board'], room))
+        return jsonify({'error': 'No active rematch offer.'}), 400
+
+    return jsonify({'error': 'Invalid action'}), 400
+
+
+@app.route('/api/online/chat', methods=['GET', 'POST'])
+def api_chat():
+    game_id = request.headers.get("X-Game-ID")
+    room = games.get(game_id)
+    if not room:
+        return jsonify({'error': 'Game room not found.'}), 404
+
+    if request.method == 'GET':
+        return jsonify({'chat': room.get('chat', [])[-40:]})
+
+    user = get_authenticated_user()
+    sender_name = user['email'].split('@')[0] if user else 'Guest'
+    color = 'spectator'
+    if user:
+        for c, uid in room['players'].items():
+            if uid == user['id']:
+                color = c
+                break
+
+    data = request.get_json(silent=True) or {}
+    msg_text = data.get('text', '').strip()[:200]
+    if not msg_text:
+        return jsonify({'error': 'Empty message'}), 400
+
+    msg_obj = {
+        'id': str(time.time()),
+        'sender': color,
+        'username': sender_name,
+        'text': msg_text,
+        'time': time.time()
+    }
+    room.setdefault('chat', []).append(msg_obj)
+    return jsonify({'status': 'sent', 'message': msg_obj})
+
+
+@app.route('/api/leaderboard', methods=['GET'])
+def api_leaderboard():
+    """Return top players sorted by ELO with tier badges and win/loss records."""
+    records = []
+    if is_supabase_configured:
+        try:
+            res = supabase.table("profiles").select("*").order("elo", desc=True).limit(50).execute()
+            records = res.data or []
+        except Exception as e:
+            print(f"[Leaderboard fetch error] {e}")
+            records = list(in_memory_profiles.values())
+    else:
+        records = list(in_memory_profiles.values())
+
+    records.sort(key=lambda x: x.get('elo', 1200), reverse=True)
+    leaderboard = []
+    for rank, p in enumerate(records[:30], start=1):
+        elo = p.get('elo', 1200)
+        wins = p.get('wins', 0)
+        losses = p.get('losses', 0)
+        draws = p.get('draws', 0)
+        total = p.get('games_played', wins + losses + draws)
+        win_rate = round(wins / total * 100, 1) if total > 0 else 0.0
+        leaderboard.append({
+            'rank': rank,
+            'id': p.get('id'),
+            'email': p.get('email', 'anonymous'),
+            'username': p.get('email', 'player').split('@')[0],
+            'elo': elo,
+            'peak_elo': p.get('peak_elo', elo),
+            'tier': get_rank_tier(elo),
+            'wins': wins,
+            'losses': losses,
+            'draws': draws,
+            'games_played': total,
+            'win_rate': win_rate
+        })
+    return jsonify({'leaderboard': leaderboard})
+
+
+@app.route('/api/profile', methods=['GET'])
+def api_profile():
+    """Return authenticated player's complete dossier and current global rank."""
+    user = get_authenticated_user()
+    if not user:
+        return jsonify({'error': 'Unauthorized'}), 401
+    profile = get_user_profile(user['id'], user['email'])
+
+    all_profiles = list(in_memory_profiles.values())
+    all_profiles.sort(key=lambda x: x.get('elo', 1200), reverse=True)
+    rank_pos = next((i + 1 for i, p in enumerate(all_profiles) if p.get('id') == user['id']), len(all_profiles))
+    profile['rank_position'] = rank_pos
+    return jsonify({'profile': profile})
+
+
 @app.route('/api/matchmake/join', methods=['POST'])
 def api_matchmake_join():
     user = get_authenticated_user()
     if not user:
         return jsonify({'error': 'Unauthorized'}), 401
+
+    data = request.get_json(silent=True) or {}
+    tc_key = data.get('time_control', 'rapid')
+    if tc_key not in TIME_CONTROLS:
+        tc_key = 'rapid'
 
     global matchmaking_queue
     matchmaking_queue = [p for p in matchmaking_queue if p['user_id'] != user['id']]
@@ -604,10 +1136,11 @@ def api_matchmake_join():
         'user_id': user['id'],
         'email': user['email'],
         'elo': user['elo'],
+        'time_control': tc_key,
         'joined_at': time.time()
     })
     active_matches.pop(user['id'], None)
-    return jsonify({'status': 'queued', 'elo': user['elo']})
+    return jsonify({'status': 'queued', 'elo': user['elo'], 'time_control': tc_key})
 
 
 @app.route('/api/matchmake/cancel', methods=['POST'])
@@ -672,6 +1205,19 @@ def api_matchmake_status():
         random.shuffle(colors)
         color_a, color_b = colors
 
+        tc_key = player_in_queue.get('time_control', 'rapid')
+        tc_info = TIME_CONTROLS.get(tc_key, TIME_CONTROLS['rapid'])
+        clocks = {
+            'control': tc_key,
+            'name': tc_info['name'],
+            'white': tc_info['initial'],
+            'black': tc_info['initial'],
+            'increment': tc_info['increment'],
+            'last_tick': time.time(),
+            'active': False,
+            'timed_out': None
+        }
+
         games[game_id] = {
             'game_id': game_id,
             'board': Board(),
@@ -683,6 +1229,11 @@ def api_matchmake_status():
                 color_a: {'email': user['email'], 'elo': user['elo']},
                 color_b: {'email': matched_opponent['email'], 'elo': matched_opponent['elo']}
             },
+            'clocks': clocks,
+            'draw_offer': None,
+            'rematch_offer': None,
+            'win_reason': None,
+            'chat': [],
             'latest_flip': None,
             'elo_processed': False,
             'created_at': time.time()
