@@ -91,8 +91,8 @@ The application has been transformed from a basic quantum board into a full-feat
 
 ## 4. Immediate Next Steps for Subsequent Agents / Models
 
-- All requested competitive online chess features are completed, tested, and passing.
-- Everything is in a clean, commit-ready state.
+- All requested competitive online chess features and UI un-slopification are completed, tested, codified in `.agents/rules/anti-ai-slop-standards.md`, and **pushed to GitHub (`origin/main` at `3df076a`)**.
+- Codebase is in a pristine, synchronized state.
 - Optional future enhancements:
   - Add WebSocket/SSE push instead of polling for sub-50ms chat updates if backend moves beyond serverless.
   - Add sound effects for clock ticks under 10 seconds and victory fanfare via Web Audio API.
