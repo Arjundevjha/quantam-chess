@@ -20,7 +20,7 @@ Deploy this folder as a static site. Because it uses only relative asset paths a
 Opening `index.html` directly may be enough in some browsers, but a small static server is safer for ES modules:
 
 ```powershell
-cd quantum-chess-nicer-frontend
+cd standalone
 python -m http.server 8000
 ```
 
