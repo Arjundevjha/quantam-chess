@@ -29,6 +29,62 @@ const coinDesc = document.getElementById("coin-flip-desc");
 const coinResultText = document.getElementById("coin-result-text");
 const coinFlipBtn = document.getElementById("coin-flip-btn");
 
+const clockTop = document.getElementById("clock-top");
+const clockTopDigits = document.getElementById("clock-top-digits");
+const clockBottom = document.getElementById("clock-bottom");
+const clockBottomDigits = document.getElementById("clock-bottom-digits");
+
+let whiteTime = 600;
+let blackTime = 600;
+let clockRunning = false;
+let clockInterval = null;
+
+function formatTime(seconds) {
+    const s = Math.max(0, Math.floor(seconds));
+    const mins = Math.floor(s / 60);
+    const secs = s % 60;
+    return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+}
+
+function tickLocalClock() {
+    if (!clockRunning) return;
+    if (state.winner || state.is_stalemate || state.is_checkmate) return;
+
+    if (state.turn === "white") {
+        whiteTime = Math.max(0, whiteTime - 1);
+        if (whiteTime === 0) {
+            clockRunning = false;
+            state.winner = "black";
+            showGameOver();
+        }
+    } else {
+        blackTime = Math.max(0, blackTime - 1);
+        if (blackTime === 0) {
+            clockRunning = false;
+            state.winner = "white";
+            showGameOver();
+        }
+    }
+
+    renderClocks();
+}
+
+function renderClocks() {
+    if (clockTopDigits) clockTopDigits.textContent = formatTime(blackTime);
+    if (clockBottomDigits) clockBottomDigits.textContent = formatTime(whiteTime);
+
+    if (clockTop) {
+        clockTop.classList.toggle("active", clockRunning && state.turn === "black");
+        clockTop.classList.toggle("low-time", blackTime <= 30 && blackTime > 10);
+        clockTop.classList.toggle("critical-time", blackTime <= 10);
+    }
+    if (clockBottom) {
+        clockBottom.classList.toggle("active", clockRunning && state.turn === "white");
+        clockBottom.classList.toggle("low-time", whiteTime <= 30 && whiteTime > 10);
+        clockBottom.classList.toggle("critical-time", whiteTime <= 10);
+    }
+}
+
 function setBoardSize() {
     const viewportWidth = window.innerWidth;
     const viewportHeight = window.innerHeight;
@@ -55,6 +111,7 @@ function render() {
     renderHistory();
     renderCaptured();
     renderQuantumPanel();
+    renderClocks();
 
     if (state.winner || state.is_checkmate || state.is_stalemate) {
         showGameOver();
@@ -301,6 +358,10 @@ function onSquareClick(square, cell) {
             board.splitPiece(selected, square);
             selected = null;
             splitMode = false;
+            if (!clockRunning) {
+                clockRunning = true;
+                if (!clockInterval) clockInterval = setInterval(tickLocalClock, 1000);
+            }
             render();
             return;
         }
@@ -316,6 +377,10 @@ function onSquareClick(square, cell) {
             board.makeMove(selected, square);
             selected = null;
             splitMode = false;
+            if (!clockRunning) {
+                clockRunning = true;
+                if (!clockInterval) clockInterval = setInterval(tickLocalClock, 1000);
+            }
             render();
             if (board.pendingCapture) {
                 showCoinFlip();
@@ -340,6 +405,13 @@ function resetGame() {
     board.reset();
     selected = null;
     splitMode = false;
+    whiteTime = 600;
+    blackTime = 600;
+    clockRunning = false;
+    if (clockInterval) {
+        clearInterval(clockInterval);
+        clockInterval = null;
+    }
     overlayEl.classList.add("hidden");
     coinOverlay.classList.add("hidden");
     render();

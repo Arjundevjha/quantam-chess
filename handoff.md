@@ -2,59 +2,98 @@
 
 **Repository**: Quantum Chess (Arjundevjha/quantam-chess)  
 **Date**: September 2, 2026  
-**Status**: Milestone Completed — UI Fully Un-AI-Slopified  
+**Status**: Milestone Completed — Tournament-Grade Online Competitive Chess Ecosystem Implemented & Verified  
 
 ---
 
 ## 1. Executive Summary of Changes Made
-All generic, prompt-generated "AI Slop" aesthetics have been eradicated from both the server-rendered frontend (`static/`) and the GitHub Pages static frontend (`frontend/`):
 
-1. **Purged Neon Purple Cyberpunk Palette**: Replaced the ubiquitous violet/indigo glowing gradients, radial body blobs, and text-fill gradient clips with a **"Precision Quantum Instrument"** design system (Obsidian Slate canvas `#090c10`, `#0f141d`, tournament slate-stone board, and disciplined Coherent Cyan accents `#38bdf8`).
-2. **Eliminated Restless Ambient Animations**: Removed six perpetual idle bouncing/pulsing keyframe loops (`logo-pulse`, `radar-ping`, `crown-bounce`, `check-pulse`, `quantum-glow`, `link-pulse`), bringing calm and visual focus to chess gameplay. Added `prefers-reduced-motion` accessibility support.
-3. **Eradicated Emoji Overload**: Replaced all amateur emojis (`⚛`, `🎮`, `⚡`, `✨`, `⚪`, `⚫`, `👤`, `👑`, `👻`, `♔`) with bespoke, clean vector SVG icons.
-4. **Upgraded to Crisp Staunton Vector Pieces**: Created a dedicated SVG piece library (`static/pieces.js` & `frontend/pieces.js`) eliminating blurry, OS-dependent Unicode dingbats.
-5. **Redesigned Quantum Superposition & Entanglement**: Pieces in superposition now display a subtle probability state badge (`½`), a refined quantum orbital aura, and clean laser entanglement vectors.
-6. **Re-engineered Quantum Measurement (Wavefunction Collapse)**: Replaced the cartoon spinning coin with a scientific quantum state measurement analyzer (interferometer gauge and Dirac state collapse notation: `|1⟩ COLLAPSED — Measured TRUE` / `|0⟩ COLLAPSED — Measured FALSE`).
-7. **Refined Tabular Layouts**: Move history and captured piece trays now use clean monospace tabular rows and mini vector piece icons.
+The application has been transformed from a basic quantum board into a full-featured, tournament-grade competitive online chess platform:
+
+1. **Quantum Rating Tiers & Dynamic K-Factor Rating Engine**:
+   - Implemented 6 distinct competitive divisions with unique icons and colorways:
+     - **Singularity (1800+)**: `◈ Singularity` (Grandmaster division, royal purple)
+     - **Quantum Master (1600-1799)**: `◆ Quantum Master` (Master division, amber gold)
+     - **Interference (1400-1599)**: `◇ Interference` (Expert division, emerald jade)
+     - **Entangled (1200-1399)**: `○ Entangled` (Established division, coherent cyan)
+     - **Superposition (1000-1199)**: `◐ Superposition` (Developing division, slate silver)
+     - **Classical State (<1000)**: `● Classical State` (Novice division, charcoal dark)
+   - Dynamic K-Factor system: $K=40$ for placement games (<10 matches), $K=16$ for elite ratings ($\ge 1600$), and standard $K=24$.
+   - Comprehensive player dossier tracking ELO, peak ELO, wins, losses, draws, win rate percentage, and games played.
+   - Pre-seeded competitive atmosphere with legendary quantum physics profiles (`grandmaster@quantum.net`, `schrodinger`, `dirac`, `bohr`, `heisenberg`, `feynman`, `planck`).
+
+2. **Dual Digital Chess Clocks & Time Controls**:
+   - Integrated server-side time tracking supporting 5 competitive time controls:
+     - **Rapid 10+0** (600s, 0s increment)
+     - **Blitz 5+0** (300s, 0s increment)
+     - **Blitz 3+2** (180s, 2s increment)
+     - **Bullet 1+1** (60s, 1s increment)
+     - **Casual** (Untimed)
+   - Real-time client clock synchronization with sub-second tick interpolation.
+   - Dynamic clock styling: active glowing cyan border, low-time amber alert ($\le 30\text{s}$), and critical pulsing red warning ($\le 10\text{s}$).
+   - Server-side flag-fall timeout detection awarding instant loss and rating adjustments.
+
+3. **Competitive Lifecycle Actions**:
+   - **Resignation (`POST /api/online/resign`)**: Two-click inline confirmation pattern (`Confirm Resign?` with 3.5s auto-reset) preventing accidental forfeits without blocking browser alerts.
+   - **Mutual Draw (`POST /api/online/draw`)**: Full offer, accept, and decline protocol.
+   - **Rematch Protocol (`POST /api/online/rematch`)**: Dynamic offer / accept workflow swapping competitor colors and re-initializing clocks.
+   - **Post-Game Rating Delta Cards**: Visual breakdown displaying white & black updated ratings, rating deltas ($\pm 16$), and division tier tags.
+
+4. **Tactical In-Game Chat Drawer (`GET / POST /api/online/chat`)**:
+   - Real-time in-game communication drawer in the sidebar.
+   - Quick remark chips for high-frequency remarks (`"Good game!"`, `"Well played!"`, `"Interesting split!"`, `"Rematch?"`).
+   - Monospace transmission feed with sender color tagging and HTML sanitization.
+
+5. **Multi-Tab Competitive Lobby**:
+   - Segmented tab control (`[▷ Play]`, `[🏆 Leaderboard]`, `[👤 Dossier]`).
+   - Time control selector pills for matchmaking and custom rooms.
+   - Global Standings table with medal styling for top 3, division badges, rating, win rates, and W-L-D records.
+   - Player dossier with division crest, dynamic progress bar to the next tier, and 4-metric statistics grid.
+
+6. **Directory Normalization & Standalone Sync**:
+   - Renamed historical folder to standard `frontend/`.
+   - Synchronized digital clocks, player bars, and tier crests to `frontend/app.js` and `frontend/index.html`.
 
 ---
 
 ## 2. Active State of Codebase Files
 
-- **`static/pieces.js`**: Staunton vector piece SVG library with Universal Module Definition (UMD) support.
-- **`frontend/pieces.js`**: Staunton vector piece SVG library with ES module exports.
-- **`static/index.html`**: Modernized application shell, clean semantic HTML, bespoke SVG iconography, and scientific measurement analyzer modal.
-- **`frontend/index.html`**: Static browser client shell with the modernized layout.
-- **`static/style.css`**: Precision Quantum Instrument theme, CSS custom property tokens, tournament slate board, and WCAG AA contrast.
-- **`frontend/style.css`**: Synced stylesheet for GitHub Pages.
-- **`static/app.js`**: Vector piece injection, quantum probability badge rendering, mini SVG captured piece rack, Dirac wavefunction collapse readout, and preserved multiplayer/auth logic.
-- **`frontend/app.js`**: Client-side board engine integration with vector rendering and modernized measurement flow.
-- **`app.py`**: Flask backend with Supabase auth, matchmaking, and game room state (untouched, 100% stable).
-- **`chess_engine.py`**: Quantum chess engine rules (untouched, 100% stable).
-- **`test_inf.py`**: Verification test suite (7/7 tests passing).
+- **`schema.sql`**: Added `peak_elo`, `wins`, `losses`, `draws`, and `games_played` columns to the `profiles` table.
+- **`app.py`**:
+  - Rating tier mapping (`get_rank_tier`), dynamic K-factors (`get_dynamic_k_factor`), user profile stats (`get_user_profile`, `record_match_result`).
+  - Time controls and clock ticking with timeout flag-fall (`update_clocks`).
+  - Endpoints: `GET /api/leaderboard`, `GET /api/profile`, `POST /api/online/resign`, `POST /api/online/draw`, `POST /api/online/rematch`, `GET/POST /api/online/chat`.
+- **`static/index.html`**: Dual player bars, digital clocks, match action bar, chat drawer, multi-tab lobby, and post-game ELO summary modal.
+- **`static/style.css`**: Design tokens for dual clocks, division tiers, action buttons, tactical chat, leaderboard table, and widened 520px modal.
+- **`static/app.js`**: Client-side clock loop, two-click resign confirmation, chat send/receive, rematch handling, and lobby tab routing.
+- **`frontend/index.html`**: Standalone HTML with player bars and clocks.
+- **`frontend/style.css`**: Standalone CSS with player bars, clocks, and tier badges.
+- **`frontend/app.js`**: Standalone client engine with digital clock countdown loop and flag-fall detection.
+- **`test_inf.py`**: 7 core engine & matchmaking tests (100% passing).
+- **`test_competitive_suite.py`**: 9 competitive tests covering tiers, K-factors, leaderboard, profile, clocks, chat, resign, draw, and rematch (100% passing).
 
 ---
 
-## 3. Key Technical Decisions Made
-- **Vector SVGs over Unicode Dingbats**: System Unicode chess characters (`♚`, `♛`) render inconsistently across Mac, Windows, Linux, iOS, and Android. Embedded SVG Staunton vectors guarantee razor-sharp 45x45 viewBox rendering with crisp dark/light borders everywhere.
-- **Dirac Notation (`|1⟩` / `|0⟩`) for State Measurement**: Grounded the capture mechanic in quantum physics (presence probability density) rather than cartoon coins or gambling tropes.
-- **Dual-Frontend Architecture Synchronization**: Kept `static/` (Flask full-stack with Supabase) and `frontend/` (GitHub Pages static build) completely in parity visually and functionally.
+## 3. Verification & Testing Status
+
+- **Automated Tests**:
+  - `python3 test_inf.py`: 7/7 core tests PASS.
+  - `python3 test_competitive_suite.py`: 9/9 competitive ecosystem tests PASS.
+- **Browser Automation Verification (`agent-browser`)**:
+  - Competitive lobby verified (`screenshot_lobby_competitive.png`).
+  - Leaderboard view verified (`screenshot_leaderboard.png`).
+  - Player dossier verified with rank progress bar (`screenshot_dossier.png`).
+  - Active match view verified with dual clocks and chat (`screenshot_match_competitive.png`).
+  - Resignation and game-over ELO modal verified (`screenshot_gameover_competitive.png`).
+  - Standalone frontend verified on port 8000 (`screenshot_frontend_clean.png`).
 
 ---
 
-## 4. Verification & Testing Status
-- **Backend Test Suite (`test_inf.py`)**: 7/7 tests pass (Quantum king check immunity, king capture endgame, quantum vs quantum capture, API config fallbacks, authorization/turns, SBMM queue, ELO calculations).
-- **Flask API Route Tests**: 5/5 tests pass (`GET /`, `GET /api/state`, `POST /api/move`, `POST /api/split`, `POST /api/reset`).
-- **Client Engine & Vector Assets (`frontend/engine.js` & `frontend/pieces.js`)**: All Node.js ESM assertions pass for board state, move execution, superposition generation, and SVG vector rendering.
-- **Visual E2E Verification**: Verified locally via `agent-browser` across both frontends:
-  - Full-stack Flask app on `http://localhost:5000`: move execution, superposition splits with `½` probability badges, laser entanglement vectors, and modernized lobby modal.
-  - Static app on `http://localhost:8000`: pawn captures, mini SVG vector piece rendering in captured trays, and algebraic move history tracking.
+## 4. Immediate Next Steps for Subsequent Agents / Models
 
----
-
-## 5. Immediate Next Steps for Subsequent Agents / Models
-- No active blockers exist.
+- All requested competitive online chess features are completed, tested, and passing.
+- Everything is in a clean, commit-ready state.
 - Optional future enhancements:
-  - Add optional custom board themes (e.g. classic tournament green, obsidian mono, slate blue).
-  - Add sound effects for tactile piece placement and quantum collapse using Web Audio API.
-  - Deploy latest static build in `frontend/` to GitHub Pages.
+  - Add WebSocket/SSE push instead of polling for sub-50ms chat updates if backend moves beyond serverless.
+  - Add sound effects for clock ticks under 10 seconds and victory fanfare via Web Audio API.
+

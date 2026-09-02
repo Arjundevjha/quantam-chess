@@ -596,7 +596,7 @@ def get_board_state(game_board, room=None):
         'turn': game_board.turn,
         'in_check': game_board.is_in_check(game_board.turn),
         'is_checkmate': game_board.is_checkmate(),
-        'is_stalemate': game_board.is_stalemate(),
+        'is_stalemate': game_board.is_stalemate() or bool(room and room.get('win_reason') == 'Mutual Draw Agreement'),
         'winner': game_board.winner,
         'legal_moves': legal_moves,
         'split_moves': split_moves,
@@ -859,7 +859,7 @@ def api_join_room():
         return jsonify({'error': 'Unauthorized. Please login first.'}), 401
 
     data = request.get_json(silent=True) or {}
-    game_id = data.get('game_id', '').strip().upper()
+    game_id = (data.get('game_id') or data.get('room_code') or '').strip().upper()
     if not game_id or game_id not in games:
         return jsonify({'error': 'Game room not found.'}), 404
 
@@ -949,10 +949,10 @@ def api_draw():
 
     if action == 'offer':
         room['draw_offer'] = player_color
-        return jsonify({'status': 'offered', 'color': player_color})
+        return jsonify({'status': 'offered', 'color': player_color, 'draw_offer': player_color})
     elif action == 'decline':
         room['draw_offer'] = None
-        return jsonify({'status': 'declined'})
+        return jsonify({'status': 'declined', 'draw_offer': None})
     elif action == 'accept':
         if room.get('draw_offer') and room['draw_offer'] != player_color:
             board.winner = None
@@ -990,7 +990,7 @@ def api_rematch():
 
     if action == 'offer':
         room['rematch_offer'] = player_color
-        return jsonify({'status': 'offered', 'color': player_color})
+        return jsonify({'status': 'offered', 'color': player_color, 'rematch_offer': player_color})
     elif action == 'accept':
         if room.get('rematch_offer') and room['rematch_offer'] != player_color:
             # Rematch accepted: swap player colors and reset state

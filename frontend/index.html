@@ -90,6 +90,18 @@
 
             <!-- Center: Board -->
             <section class="board-container">
+                <!-- Top Player Card (Black) -->
+                <div id="player-bar-top" class="player-bar">
+                    <div class="player-info-card" id="player-card-top">
+                        <span class="player-color-pip black" id="top-color-pip"></span>
+                        <span class="player-card-name" id="top-player-name">Black</span>
+                        <span class="player-tier-badge" id="top-player-tier">● Classical</span>
+                    </div>
+                    <div class="chess-clock" id="clock-top">
+                        <span class="clock-digits" id="clock-top-digits">10:00</span>
+                    </div>
+                </div>
+
                 <div class="board-wrapper">
                     <div class="rank-labels">
                         <span>8</span><span>7</span><span>6</span><span>5</span>
@@ -108,6 +120,18 @@
                         <span>e</span><span>f</span><span>g</span><span>h</span>
                     </div>
                     <span></span>
+                </div>
+
+                <!-- Bottom Player Card (White) -->
+                <div id="player-bar-bottom" class="player-bar">
+                    <div class="player-info-card" id="player-card-bottom">
+                        <span class="player-color-pip white" id="bottom-color-pip"></span>
+                        <span class="player-card-name" id="bottom-player-name">White</span>
+                        <span class="player-tier-badge" id="bottom-player-tier">○ Entangled</span>
+                    </div>
+                    <div class="chess-clock" id="clock-bottom">
+                        <span class="clock-digits" id="clock-bottom-digits">10:00</span>
+                    </div>
                 </div>
             </section>
 

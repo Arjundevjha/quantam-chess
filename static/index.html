@@ -118,18 +118,16 @@
 
             <!-- Center: Board -->
             <section class="board-container">
-                <!-- Players ELO info bar when in online game -->
-                <div id="players-info" class="players-info-container hidden">
-                    <div class="player-info-card" id="player-card-white">
-                        <span class="player-color-pip white"></span>
-                        <span class="player-card-email" id="player-email-white">White</span>
-                        <span class="player-card-elo" id="player-elo-white">(1200)</span>
+                <!-- Top Player Card (Black / Opponent) -->
+                <div id="player-bar-top" class="player-bar">
+                    <div class="player-info-card" id="player-card-top">
+                        <span class="player-color-pip black" id="top-color-pip"></span>
+                        <span class="player-card-name" id="top-player-name">Black</span>
+                        <span class="player-tier-badge" id="top-player-tier">● Classical</span>
+                        <span class="player-card-elo" id="top-player-elo">(1200)</span>
                     </div>
-                    <div class="match-vs-divider">VS</div>
-                    <div class="player-info-card" id="player-card-black">
-                        <span class="player-color-pip black"></span>
-                        <span class="player-card-email" id="player-email-black">Black</span>
-                        <span class="player-card-elo" id="player-elo-black">(1200)</span>
+                    <div class="chess-clock" id="clock-top">
+                        <span class="clock-digits" id="clock-top-digits">10:00</span>
                     </div>
                 </div>
 
@@ -152,9 +150,50 @@
                     </div>
                     <span></span>
                 </div>
+
+                <!-- Bottom Player Card (White / Player) -->
+                <div id="player-bar-bottom" class="player-bar">
+                    <div class="player-info-card" id="player-card-bottom">
+                        <span class="player-color-pip white" id="bottom-color-pip"></span>
+                        <span class="player-card-name" id="bottom-player-name">White</span>
+                        <span class="player-tier-badge" id="bottom-player-tier">○ Entangled</span>
+                        <span class="player-card-elo" id="bottom-player-elo">(1200)</span>
+                    </div>
+                    <div class="chess-clock" id="clock-bottom">
+                        <span class="clock-digits" id="clock-bottom-digits">10:00</span>
+                    </div>
+                </div>
+
+                <!-- In-Game Competitive Action Controls -->
+                <div class="match-action-bar" id="match-action-bar">
+                    <button id="btn-action-resign" class="btn-action-subtle" title="Resign Match">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/>
+                            <line x1="4" y1="22" x2="4" y2="15"/>
+                        </svg>
+                        <span>Resign</span>
+                    </button>
+                    <button id="btn-action-draw" class="btn-action-subtle" title="Offer Mutual Draw">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="m11 17 2 2a1 1 0 0 0 1.4 0l4.3-4.3a1 1 0 0 0 0-1.4l-2-2a1 1 0 0 0-1.4 0l-1.6 1.6"/>
+                            <path d="m18 10 1.3-1.3a1 1 0 0 0 0-1.4l-2-2a1 1 0 0 0-1.4 0L14.6 6.6"/>
+                            <path d="M2 18h4"/>
+                            <path d="M6 14h4"/>
+                            <path d="M8 22h4"/>
+                        </svg>
+                        <span>Offer Draw</span>
+                    </button>
+                    <button id="btn-action-chat" class="btn-action-subtle" title="Toggle Match Transmission">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                        </svg>
+                        <span>Chat</span>
+                        <span id="chat-unread-dot" class="chat-unread-dot hidden"></span>
+                    </button>
+                </div>
             </section>
 
-            <!-- Right: Move History -->
+            <!-- Right: Move History & Tactical Chat -->
             <aside class="sidebar sidebar-right">
                 <div class="panel history-panel">
                     <span class="panel-eyebrow">Algebraic Log</span>
@@ -163,21 +202,67 @@
                         <div class="history-empty">No moves recorded</div>
                     </div>
                 </div>
+
+                <!-- Tactical Chat Drawer Component in Sidebar -->
+                <div class="panel chat-panel" id="chat-panel">
+                    <div class="panel-header-mini">
+                        <span class="panel-eyebrow">Transmission</span>
+                        <h3>Match Chat</h3>
+                    </div>
+                    <div class="chat-quick-remarks">
+                        <button class="quick-remark-btn" data-msg="Good game!">Good game!</button>
+                        <button class="quick-remark-btn" data-msg="Well played!">Well played!</button>
+                        <button class="quick-remark-btn" data-msg="Interesting split!">Interesting split!</button>
+                        <button class="quick-remark-btn" data-msg="Rematch?">Rematch?</button>
+                    </div>
+                    <div id="chat-messages" class="chat-messages">
+                        <div class="chat-notice">Transmission online. Standard sportsmanship rules apply.</div>
+                    </div>
+                    <form id="chat-form" class="chat-form">
+                        <input type="text" id="chat-input" placeholder="Transmit remark..." maxlength="140" autocomplete="off">
+                        <button type="submit" id="btn-chat-send" class="btn-chat-send">Send</button>
+                    </form>
+                </div>
             </aside>
         </main>
     </div>
 
     <!-- Game Over Overlay -->
     <div id="game-over-overlay" class="overlay hidden">
-        <div class="overlay-content">
+        <div class="overlay-content game-over-modal">
             <div id="game-over-icon" class="overlay-icon">
                 <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M2 4l3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/>
                 </svg>
             </div>
             <h2 id="game-over-title">Checkmate</h2>
-            <p id="game-over-subtitle">Game concluded.</p>
-            <button id="game-over-reset" class="btn-action-primary">Play Again</button>
+            <p id="game-over-subtitle">White is victorious.</p>
+            <div id="game-over-reason" class="game-over-reason">Wavefunction collapse confirmed</div>
+
+            <!-- Competitive ELO Delta Cards -->
+            <div id="elo-delta-container" class="elo-delta-container hidden">
+                <div class="elo-change-card" id="elo-change-white">
+                    <span class="elo-player-name" id="elo-name-white">White</span>
+                    <span class="elo-delta-value" id="elo-delta-white">1216 (+16)</span>
+                    <span class="elo-tier-name" id="elo-tier-white">Entangled</span>
+                </div>
+                <div class="elo-change-card" id="elo-change-black">
+                    <span class="elo-player-name" id="elo-name-black">Black</span>
+                    <span class="elo-delta-value" id="elo-delta-black">1184 (-16)</span>
+                    <span class="elo-tier-name" id="elo-tier-black">Superposition</span>
+                </div>
+            </div>
+
+            <div class="game-over-actions">
+                <button id="btn-rematch-offer" class="btn-action-primary hidden">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                        <path d="M3 3v5h5"/>
+                    </svg>
+                    <span>Request Rematch</span>
+                </button>
+                <button id="game-over-reset" class="btn-action-secondary">Return to Lobby</button>
+            </div>
         </div>
     </div>
 
@@ -268,35 +353,64 @@
                         </svg>
                     </div>
                     <span id="user-email-display">player@domain.com</span>
+                    <span id="user-tier-badge" class="user-tier-pill">○ Entangled</span>
                     <span id="user-elo-display" class="user-elo-badge">1200 ELO</span>
                     <button id="btn-logout" class="btn-logout" title="Log Out">Sign Out</button>
                 </div>
 
-                <div class="lobby-options">
-                    <button id="btn-local-play" class="btn-lobby btn-secondary">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-                            <circle cx="9" cy="7" r="4"/>
-                            <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
-                            <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                <!-- Competitive Lobby Top Navigation Tabs -->
+                <nav class="lobby-nav-tabs">
+                    <button class="lobby-nav-btn active" id="tab-nav-play" data-view="play">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polygon points="5 3 19 12 5 21 5 3"/>
                         </svg>
-                        <span>Local Pass & Play</span>
+                        <span>Play</span>
                     </button>
+                    <button class="lobby-nav-btn" id="tab-nav-leaderboard" data-view="leaderboard">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
+                            <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
+                            <path d="M4 22h16"/>
+                            <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/>
+                            <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/>
+                            <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
+                        </svg>
+                        <span>Leaderboard</span>
+                    </button>
+                    <button class="lobby-nav-btn" id="tab-nav-profile" data-view="profile">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                            <circle cx="12" cy="7" r="4"/>
+                        </svg>
+                        <span>Dossier</span>
+                    </button>
+                </nav>
 
-                    <div class="lobby-divider"><span>ONLINE COMPETITIVE</span></div>
-                    
+                <!-- TAB 1: PLAY (Matchmaking, Time Controls, Rooms) -->
+                <div id="view-lobby-play" class="lobby-view active">
+                    <div class="time-control-selector">
+                        <span class="panel-eyebrow">Match Duration & Time Control</span>
+                        <div class="tc-pills-row" id="tc-pills-row">
+                            <button class="tc-pill active" data-tc="rapid">Rapid 10+0</button>
+                            <button class="tc-pill" data-tc="blitz_5_0">Blitz 5+0</button>
+                            <button class="tc-pill" data-tc="blitz_3_2">Blitz 3+2</button>
+                            <button class="tc-pill" data-tc="bullet_1_1">Bullet 1+1</button>
+                            <button class="tc-pill" data-tc="untimed">Casual</button>
+                        </div>
+                    </div>
+
                     <button id="btn-matchmake" class="btn-lobby btn-primary">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <path d="M2 12h4l3 9 4-18 3 9h6"/>
                         </svg>
-                        <span>Ranked Matchmaking (SBMM)</span>
+                        <span>Find Ranked Match (SBMM)</span>
                     </button>
 
                     <div class="lobby-divider"><span>CUSTOM ROOMS</span></div>
 
                     <div class="custom-rooms-container">
                         <div class="create-section">
-                            <label>Host Room:</label>
+                            <label>Host Room Color:</label>
                             <div class="color-select">
                                 <button id="color-white" class="btn-color active" data-color="white">White</button>
                                 <button id="color-random" class="btn-color" data-color="random">Random</button>
@@ -312,10 +426,94 @@
                         </div>
                         
                         <div class="join-section">
-                            <label for="room-code-input">Join Room:</label>
+                            <label for="room-code-input">Join Existing Room:</label>
                             <div class="join-input-group">
                                 <input type="text" id="room-code-input" placeholder="CODE" maxlength="4">
                                 <button id="btn-join-room" class="btn-lobby btn-primary">Join</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="lobby-divider"><span>LOCAL CASUAL</span></div>
+                    <button id="btn-local-play" class="btn-lobby btn-secondary">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                            <circle cx="9" cy="7" r="4"/>
+                            <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+                            <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                        </svg>
+                        <span>Local Pass & Play</span>
+                    </button>
+                </div>
+
+                <!-- TAB 2: LEADERBOARD -->
+                <div id="view-lobby-leaderboard" class="lobby-view hidden">
+                    <div class="leaderboard-header">
+                        <span class="panel-eyebrow">Global Standings</span>
+                        <h3>Competitive Rankings</h3>
+                    </div>
+                    <div class="leaderboard-table-wrapper">
+                        <table class="leaderboard-table" id="leaderboard-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Player</th>
+                                    <th>Tier</th>
+                                    <th>ELO</th>
+                                    <th>Win Rate</th>
+                                    <th>Record</th>
+                                </tr>
+                            </thead>
+                            <tbody id="leaderboard-tbody">
+                                <tr>
+                                    <td colspan="6" class="leaderboard-loading">Retrieving rankings...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- TAB 3: PROFILE DOSSIER -->
+                <div id="view-lobby-profile" class="lobby-view hidden">
+                    <div class="profile-card">
+                        <div class="profile-tier-header">
+                            <div class="profile-tier-icon" id="dossier-tier-icon">◈</div>
+                            <div class="profile-tier-meta">
+                                <span class="profile-division" id="dossier-division">Grandmaster</span>
+                                <h3 class="profile-tier-name" id="dossier-tier-name">Singularity</h3>
+                            </div>
+                            <div class="profile-rank-num">
+                                <span class="rank-label">Rank</span>
+                                <span class="rank-value" id="dossier-rank-pos">#1</span>
+                            </div>
+                        </div>
+
+                        <div class="profile-progress-container">
+                            <div class="progress-labels">
+                                <span id="progress-curr-elo">1200 ELO</span>
+                                <span id="progress-next-tier">Next: Interference (1400)</span>
+                            </div>
+                            <div class="progress-bar-track">
+                                <div class="progress-bar-fill" id="dossier-progress-fill" style="width: 50%;"></div>
+                            </div>
+                        </div>
+
+                        <div class="profile-stats-grid">
+                            <div class="stat-box">
+                                <span class="stat-box-label">Win Rate</span>
+                                <span class="stat-box-value" id="dossier-win-rate">0.0%</span>
+                            </div>
+                            <div class="stat-box">
+                                <span class="stat-box-label">Peak Rating</span>
+                                <span class="stat-box-value" id="dossier-peak-elo">1200</span>
+                            </div>
+                            <div class="stat-box">
+                                <span class="stat-box-label">Games Played</span>
+                                <span class="stat-box-value" id="dossier-total-games">0</span>
+                            </div>
+                            <div class="stat-box">
+                                <span class="stat-box-label">Record (W-L-D)</span>
+                                <span class="stat-box-value" id="dossier-wld">0 - 0 - 0</span>
                             </div>
                         </div>
                     </div>

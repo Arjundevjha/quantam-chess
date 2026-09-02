@@ -105,6 +105,75 @@
     const playerCardWhite = document.getElementById('player-card-white');
     const playerCardBlack = document.getElementById('player-card-black');
 
+    // Competitive Player Bars & Clocks
+    const playerBarTop = document.getElementById('player-bar-top');
+    const playerBarBottom = document.getElementById('player-bar-bottom');
+    const topPlayerName = document.getElementById('top-player-name');
+    const topPlayerTier = document.getElementById('top-player-tier');
+    const topPlayerElo = document.getElementById('top-player-elo');
+    const topColorPip = document.getElementById('top-color-pip');
+    const clockTop = document.getElementById('clock-top');
+    const clockTopDigits = document.getElementById('clock-top-digits');
+
+    const bottomPlayerName = document.getElementById('bottom-player-name');
+    const bottomPlayerTier = document.getElementById('bottom-player-tier');
+    const bottomPlayerElo = document.getElementById('bottom-player-elo');
+    const bottomColorPip = document.getElementById('bottom-color-pip');
+    const clockBottom = document.getElementById('clock-bottom');
+    const clockBottomDigits = document.getElementById('clock-bottom-digits');
+
+    // In-game Actions
+    const matchActionBar = document.getElementById('match-action-bar');
+    const btnActionResign = document.getElementById('btn-action-resign');
+    const btnActionDraw = document.getElementById('btn-action-draw');
+    const btnActionChat = document.getElementById('btn-action-chat');
+    const chatUnreadDot = document.getElementById('chat-unread-dot');
+
+    // Tactical Chat
+    const chatPanel = document.getElementById('chat-panel');
+    const chatMessages = document.getElementById('chat-messages');
+    const chatForm = document.getElementById('chat-form');
+    const chatInput = document.getElementById('chat-input');
+    const quickRemarks = document.querySelectorAll('.quick-remark-btn');
+
+    // Game Over Competitive Modal Elements
+    const eloDeltaContainer = document.getElementById('elo-delta-container');
+    const eloDeltaWhite = document.getElementById('elo-delta-white');
+    const eloDeltaBlack = document.getElementById('elo-delta-black');
+    const eloTierWhite = document.getElementById('elo-tier-white');
+    const eloTierBlack = document.getElementById('elo-tier-black');
+    const gameOverReason = document.getElementById('game-over-reason');
+    const btnRematchOffer = document.getElementById('btn-rematch-offer');
+
+    // Lobby Navigation Tabs & Views
+    const tabNavPlay = document.getElementById('tab-nav-play');
+    const tabNavLeaderboard = document.getElementById('tab-nav-leaderboard');
+    const tabNavProfile = document.getElementById('tab-nav-profile');
+    const viewLobbyPlay = document.getElementById('view-lobby-play');
+    const viewLobbyLeaderboard = document.getElementById('view-lobby-leaderboard');
+    const viewLobbyProfile = document.getElementById('view-lobby-profile');
+    const userTierBadge = document.getElementById('user-tier-badge');
+
+    // Time Control selector
+    const tcPills = document.querySelectorAll('.tc-pill');
+    let selectedTimeControl = 'rapid';
+
+    // Leaderboard elements
+    const leaderboardTbody = document.getElementById('leaderboard-tbody');
+
+    // Dossier elements
+    const dossierTierIcon = document.getElementById('dossier-tier-icon');
+    const dossierTierName = document.getElementById('dossier-tier-name');
+    const dossierDivision = document.getElementById('dossier-division');
+    const dossierRankPos = document.getElementById('dossier-rank-pos');
+    const progressCurrElo = document.getElementById('progress-curr-elo');
+    const progressNextTier = document.getElementById('progress-next-tier');
+    const dossierProgressFill = document.getElementById('dossier-progress-fill');
+    const dossierWinRate = document.getElementById('dossier-win-rate');
+    const dossierPeakElo = document.getElementById('dossier-peak-elo');
+    const dossierTotalGames = document.getElementById('dossier-total-games');
+    const dossierWld = document.getElementById('dossier-wld');
+
     let selectedCreateColor = 'random';
     let currentAuthTab = 'login';
 
@@ -154,6 +223,10 @@
             } else {
                 state = data;
                 render();
+            }
+
+            if (gameId !== 'local') {
+                pollChat();
             }
         } catch (e) {
             console.error("Error fetching game state:", e);
@@ -596,35 +669,157 @@
         }
     }
 
+    // ── Competitive Ranking Tiers Helper ───────────────────────
+    function getTierObject(elo) {
+        if (elo >= 1800) return { name: "Singularity", division: "Grandmaster", class: "tier-singularity", icon: "◈" };
+        if (elo >= 1600) return { name: "Quantum Master", division: "Master", class: "tier-master", icon: "◆" };
+        if (elo >= 1400) return { name: "Interference", division: "Expert", class: "tier-expert", icon: "◇" };
+        if (elo >= 1200) return { name: "Entangled", division: "Established", class: "tier-established", icon: "○" };
+        if (elo >= 1000) return { name: "Superposition", division: "Developing", class: "tier-developing", icon: "◐" };
+        return { name: "Classical State", division: "Novice", class: "tier-novice", icon: "●" };
+    }
+
+    // ── Digital Chess Clocks Loop ──────────────────────────────
+    let serverWhiteClock = 600;
+    let serverBlackClock = 600;
+    let clockLastSync = Date.now();
+    let clockInterval = null;
+
+    function formatTime(seconds) {
+        if (seconds == null || isNaN(seconds)) return '--:--';
+        const s = Math.max(0, Math.floor(seconds));
+        const mins = Math.floor(s / 60);
+        const secs = s % 60;
+        return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+    }
+
+    function syncClocks(clocks) {
+        if (!clocks || clocks.control === 'untimed') {
+            clockTop.style.display = 'none';
+            clockBottom.style.display = 'none';
+            return;
+        }
+        clockTop.style.display = 'block';
+        clockBottom.style.display = 'block';
+
+        serverWhiteClock = clocks.white;
+        serverBlackClock = clocks.black;
+        clockLastSync = Date.now();
+
+        if (!clockInterval) {
+            clockInterval = setInterval(tickClocks, 100);
+        }
+        tickClocks();
+    }
+
+    function tickClocks() {
+        if (!state || !state.clocks || state.clocks.control === 'untimed') return;
+        if (state.winner || state.is_stalemate || state.is_checkmate) return;
+
+        let wTime = serverWhiteClock;
+        let bTime = serverBlackClock;
+
+        if (state.clocks.active) {
+            const elapsed = (Date.now() - clockLastSync) / 1000.0;
+            if (state.turn === 'white') {
+                wTime = Math.max(0, wTime - elapsed);
+            } else if (state.turn === 'black') {
+                bTime = Math.max(0, bTime - elapsed);
+            }
+        }
+
+        const isFlipped = (myColor === 'black');
+        const topTime = isFlipped ? wTime : bTime;
+        const bottomTime = isFlipped ? bTime : wTime;
+        const topColor = isFlipped ? 'white' : 'black';
+        const bottomColor = isFlipped ? 'black' : 'white';
+
+        clockTopDigits.textContent = formatTime(topTime);
+        clockBottomDigits.textContent = formatTime(bottomTime);
+
+        clockTop.classList.toggle('active', state.turn === topColor && state.clocks.active);
+        clockBottom.classList.toggle('active', state.turn === bottomColor && state.clocks.active);
+
+        clockTop.classList.toggle('low-time', topTime <= 30 && topTime > 10);
+        clockTop.classList.toggle('critical-time', topTime <= 10);
+
+        clockBottom.classList.toggle('low-time', bottomTime <= 30 && bottomTime > 10);
+        clockBottom.classList.toggle('critical-time', bottomTime <= 10);
+    }
+
     function renderPlayersELOBar() {
+        const isFlipped = (myColor === 'black');
+        const topColor = isFlipped ? 'white' : 'black';
+        const bottomColor = isFlipped ? 'black' : 'white';
+
+        topColorPip.className = `player-color-pip ${topColor}`;
+        bottomColorPip.className = `player-color-pip ${bottomColor}`;
+
         if (gameId === 'local' || !state.players) {
-            playersInfo.classList.add('hidden');
+            // Local Casual Play
+            topPlayerName.textContent = topColor.charAt(0).toUpperCase() + topColor.slice(1);
+            topPlayerTier.textContent = "● Classical";
+            topPlayerTier.className = "player-tier-badge tier-novice";
+            topPlayerElo.textContent = "";
+
+            bottomPlayerName.textContent = bottomColor.charAt(0).toUpperCase() + bottomColor.slice(1);
+            bottomPlayerTier.textContent = "○ Entangled";
+            bottomPlayerTier.className = "player-tier-badge tier-established";
+            bottomPlayerElo.textContent = "";
+
+            clockTop.style.display = 'none';
+            clockBottom.style.display = 'none';
+            matchActionBar.style.display = 'none';
+            chatPanel.style.display = 'none';
             return;
         }
 
-        playersInfo.classList.remove('hidden');
+        matchActionBar.style.display = 'flex';
+        chatPanel.style.display = 'flex';
 
-        const whiteUser = state.players.white;
-        const blackUser = state.players.black;
+        const topUser = state.players[topColor];
+        const bottomUser = state.players[bottomColor];
 
-        if (whiteUser) {
-            playerEmailWhite.textContent = whiteUser.email.split('@')[0];
-            playerEloWhite.textContent = `(${whiteUser.elo})`;
+        if (topUser) {
+            topPlayerName.textContent = topUser.email.split('@')[0];
+            topPlayerElo.textContent = `(${topUser.elo})`;
+            const tier = getTierObject(topUser.elo);
+            topPlayerTier.textContent = `${tier.icon} ${tier.name}`;
+            topPlayerTier.className = `player-tier-badge ${tier.class}`;
         } else {
-            playerEmailWhite.textContent = "Waiting...";
-            playerEloWhite.textContent = "";
+            topPlayerName.textContent = "Waiting...";
+            topPlayerElo.textContent = "";
+            topPlayerTier.textContent = "● Queued";
+            topPlayerTier.className = "player-tier-badge tier-novice";
         }
 
-        if (blackUser) {
-            playerEmailBlack.textContent = blackUser.email.split('@')[0];
-            playerEloBlack.textContent = `(${blackUser.elo})`;
+        if (bottomUser) {
+            bottomPlayerName.textContent = bottomUser.email.split('@')[0];
+            bottomPlayerElo.textContent = `(${bottomUser.elo})`;
+            const tier = getTierObject(bottomUser.elo);
+            bottomPlayerTier.textContent = `${tier.icon} ${tier.name}`;
+            bottomPlayerTier.className = `player-tier-badge ${tier.class}`;
         } else {
-            playerEmailBlack.textContent = "Waiting...";
-            playerEloBlack.textContent = "";
+            bottomPlayerName.textContent = "You";
+            bottomPlayerElo.textContent = `(${myElo})`;
+            const tier = getTierObject(myElo);
+            bottomPlayerTier.textContent = `${tier.icon} ${tier.name}`;
+            bottomPlayerTier.className = `player-tier-badge ${tier.class}`;
         }
 
-        playerCardWhite.classList.toggle('active', state.turn === 'white');
-        playerCardBlack.classList.toggle('active', state.turn === 'black');
+        if (state.clocks) {
+            syncClocks(state.clocks);
+        }
+
+        // Check for incoming draw offer
+        if (state.draw_offer && myColor && state.draw_offer !== myColor) {
+            const accept = confirm(`Opponent offers a mutual draw. Do you accept?`);
+            if (accept) {
+                sendDrawAction('accept');
+            } else {
+                sendDrawAction('decline');
+            }
+        }
     }
 
     function getCellBySquare(sq) {
@@ -787,19 +982,50 @@
                 : (winner === 'White' ? '♔' : '♚');
             gameOverTitle.textContent = state.is_checkmate ? 'Checkmate' : 'King Captured';
             
-            let subtitle = winner + ' wins the game';
+            let subtitle = winner + ' is victorious.';
+            if (state.win_reason) {
+                gameOverReason.textContent = state.win_reason;
+            } else {
+                gameOverReason.textContent = 'Wavefunction collapse confirmed: ' + winner + ' victory';
+            }
+            gameOverSub.textContent = subtitle;
+
             // Show ELO adjustments if available
             if (state.latest_flip_result && state.latest_flip_result.elo_changes) {
                 const elos = state.latest_flip_result.elo_changes;
-                subtitle += ` | Updated ELO: White: ${elos.white}, Black: ${elos.black}`;
+                eloDeltaContainer.classList.remove('hidden');
+                eloDeltaWhite.textContent = elos.white;
+                eloDeltaBlack.textContent = elos.black;
+                if (elos.white_tier) eloTierWhite.textContent = elos.white_tier.name;
+                if (elos.black_tier) eloTierBlack.textContent = elos.black_tier.name;
+            } else {
+                eloDeltaContainer.classList.add('hidden');
             }
-            gameOverSub.textContent = subtitle;
         } else if (state.is_stalemate) {
-            gameOverIcon.innerHTML = '<span style=\"font-family: monospace; font-size: 24px; font-weight: 700; color: var(--text-muted);\">½ - ½</span>';
-            gameOverTitle.textContent = 'Stalemate';
+            gameOverIcon.innerHTML = '<span style="font-family: monospace; font-size: 24px; font-weight: 700; color: var(--text-muted);">½ - ½</span>';
+            gameOverTitle.textContent = 'Draw';
             gameOverSub.textContent = 'Game concluded in a draw';
+            gameOverReason.textContent = state.win_reason || 'Equilibrium reached by mutual agreement or stalemate';
+            eloDeltaContainer.classList.add('hidden');
         }
         
+        // Rematch button setup
+        if (gameId !== 'local' && myColor && myColor !== 'spectator') {
+            btnRematchOffer.classList.remove('hidden');
+            if (state.rematch_offer && state.rematch_offer !== myColor) {
+                btnRematchOffer.innerHTML = '<span>Accept Rematch</span>';
+                btnRematchOffer.disabled = false;
+            } else if (state.rematch_offer === myColor) {
+                btnRematchOffer.innerHTML = '<span>Rematch Offered...</span>';
+                btnRematchOffer.disabled = true;
+            } else {
+                btnRematchOffer.innerHTML = '<span>Request Rematch</span>';
+                btnRematchOffer.disabled = false;
+            }
+        } else {
+            btnRematchOffer.classList.add('hidden');
+        }
+
         // Hide reset button for spectators
         if (myColor === 'spectator') {
             gameOverReset.classList.add('hidden');
@@ -810,12 +1036,231 @@
         overlayEl.classList.remove('hidden');
     }
 
+    // ── Competitive Match Actions ──────────────────────────────
+    let resignArmed = false;
+    async function sendResign() {
+        if (!resignArmed) {
+            resignArmed = true;
+            btnActionResign.innerHTML = '<span>Confirm Resign?</span>';
+            btnActionResign.style.borderColor = '#ef4444';
+            btnActionResign.style.color = '#ef4444';
+            setTimeout(() => {
+                resignArmed = false;
+                btnActionResign.innerHTML = `
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/>
+                        <line x1="4" y1="22" x2="4" y2="15"/>
+                    </svg>
+                    <span>Resign</span>
+                `;
+                btnActionResign.style.borderColor = '';
+                btnActionResign.style.color = '';
+            }, 3500);
+            return;
+        }
+
+        resignArmed = false;
+        try {
+            const res = await fetch('/api/online/resign', {
+                method: 'POST',
+                headers: getHeaders()
+            });
+            if (res.ok) {
+                state = await res.json();
+                render();
+            } else {
+                const err = await res.json();
+                alert(err.error || "Cannot resign right now.");
+            }
+        } catch (e) {
+            console.error("Resign error:", e);
+        }
+    }
+
+    async function sendDrawAction(action) {
+        try {
+            const res = await fetch('/api/online/draw', {
+                method: 'POST',
+                headers: getHeaders(),
+                body: JSON.stringify({ action })
+            });
+            if (res.ok) {
+                const data = await res.json();
+                if (action === 'offer') {
+                    alert("Draw offer transmitted to opponent.");
+                } else {
+                    state = data;
+                    render();
+                }
+            } else {
+                const err = await res.json();
+                alert(err.error || "Draw action failed.");
+            }
+        } catch (e) {
+            console.error("Draw action error:", e);
+        }
+    }
+
+    async function sendRematchAction(action) {
+        try {
+            const res = await fetch('/api/online/rematch', {
+                method: 'POST',
+                headers: getHeaders(),
+                body: JSON.stringify({ action })
+            });
+            if (res.ok) {
+                const data = await res.json();
+                if (action === 'offer') {
+                    btnRematchOffer.innerHTML = '<span>Rematch Offered...</span>';
+                    btnRematchOffer.disabled = true;
+                } else {
+                    state = data;
+                    overlayEl.classList.add('hidden');
+                    render();
+                }
+            } else {
+                const err = await res.json();
+                alert(err.error || "Rematch request failed.");
+            }
+        } catch (e) {
+            console.error("Rematch error:", e);
+        }
+    }
+
+    // ── Tactical Chat ──────────────────────────────────────────
+    let lastChatCount = 0;
+    async function pollChat() {
+        if (gameId === 'local') return;
+        try {
+            const res = await fetch('/api/online/chat', { headers: getHeaders() });
+            if (!res.ok) return;
+            const data = await res.json();
+            const msgs = data.chat || [];
+            if (msgs.length !== lastChatCount) {
+                lastChatCount = msgs.length;
+                renderChat(msgs);
+            }
+        } catch (e) {
+            console.error("Chat poll error:", e);
+        }
+    }
+
+    function renderChat(msgs) {
+        chatMessages.innerHTML = '';
+        if (msgs.length === 0) {
+            chatMessages.innerHTML = '<div class="chat-notice">Transmission online. Standard sportsmanship rules apply.</div>';
+            return;
+        }
+        msgs.forEach(m => {
+            const row = document.createElement('div');
+            row.className = 'chat-msg-row';
+            row.innerHTML = `
+                <div class="chat-msg-meta">
+                    <span class="chat-sender-name ${m.sender}">${escapeHtml(m.username)}</span>
+                </div>
+                <div class="chat-msg-text">${escapeHtml(m.text)}</div>
+            `;
+            chatMessages.appendChild(row);
+        });
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    async function sendChatMessage(text) {
+        text = text.trim();
+        if (!text || gameId === 'local') return;
+        try {
+            const res = await fetch('/api/online/chat', {
+                method: 'POST',
+                headers: getHeaders(),
+                body: JSON.stringify({ text })
+            });
+            if (res.ok) {
+                pollChat();
+            }
+        } catch (e) {
+            console.error("Chat send error:", e);
+        }
+    }
+
+    function escapeHtml(str) {
+        if (!str) return '';
+        return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    // ── Leaderboard & Profile ──────────────────────────────────
+    async function fetchLeaderboard() {
+        try {
+            leaderboardTbody.innerHTML = '<tr><td colspan="6" class="leaderboard-loading">Retrieving rankings...</td></tr>';
+            const res = await fetch('/api/leaderboard');
+            if (!res.ok) return;
+            const data = await res.json();
+            const list = data.leaderboard || [];
+            if (list.length === 0) {
+                leaderboardTbody.innerHTML = '<tr><td colspan="6" class="leaderboard-loading">No players ranked yet</td></tr>';
+                return;
+            }
+            leaderboardTbody.innerHTML = '';
+            list.forEach(p => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="rank-num">${p.rank}</td>
+                    <td class="player-user">${escapeHtml(p.username)}</td>
+                    <td><span class="player-tier-badge ${p.tier ? p.tier.class : ''}">${p.tier ? p.tier.icon + ' ' + p.tier.name : 'Ranked'}</span></td>
+                    <td class="player-elo-val">${p.elo}</td>
+                    <td>${p.win_rate}%</td>
+                    <td>${p.wins}W - ${p.losses}L - ${p.draws}D</td>
+                `;
+                leaderboardTbody.appendChild(tr);
+            });
+        } catch (e) {
+            console.error("Leaderboard fetch error:", e);
+        }
+    }
+
+    async function fetchProfile() {
+        try {
+            const res = await fetch('/api/profile', { headers: getHeaders() });
+            if (!res.ok) return;
+            const data = await res.json();
+            const p = data.profile;
+            if (!p) return;
+
+            const tier = p.tier || getTierObject(p.elo);
+            dossierTierIcon.textContent = tier.icon || '◈';
+            dossierTierName.textContent = tier.name;
+            dossierDivision.textContent = tier.division || 'Competitor';
+            dossierRankPos.textContent = `#${p.rank_position || 1}`;
+            progressCurrElo.textContent = `${p.elo} ELO`;
+
+            if (tier.max) {
+                const range = tier.max - tier.min;
+                const progress = Math.min(100, Math.max(0, Math.round(((p.elo - tier.min) / range) * 100)));
+                dossierProgressFill.style.width = `${progress}%`;
+                progressNextTier.textContent = `Next tier at ${tier.max + 1} ELO`;
+            } else {
+                dossierProgressFill.style.width = '100%';
+                progressNextTier.textContent = 'Top Division Achieved';
+            }
+
+            dossierWinRate.textContent = `${p.win_rate || 0.0}%`;
+            dossierPeakElo.textContent = p.peak_elo || p.elo;
+            dossierTotalGames.textContent = p.games_played || 0;
+            dossierWld.textContent = `${p.wins || 0} - ${p.losses || 0} - ${p.draws || 0}`;
+
+            userTierBadge.textContent = `${tier.icon} ${tier.name}`;
+            userTierBadge.className = `user-tier-pill ${tier.class}`;
+        } catch (e) {
+            console.error("Profile fetch error:", e);
+        }
+    }
+
     // ── Matchmaking Logic ──────────────────────────────────────
     async function startMatchmaking() {
         try {
             const res = await fetch('/api/matchmake/join', {
                 method: 'POST',
-                headers: getHeaders()
+                headers: getHeaders(),
+                body: JSON.stringify({ time_control: selectedTimeControl })
             });
             if (res.ok) {
                 isSearchingMatch = true;
@@ -906,7 +1351,7 @@
             const res = await fetch('/api/online/create', {
                 method: 'POST',
                 headers: getHeaders(),
-                body: JSON.stringify({ color: selectedCreateColor })
+                body: JSON.stringify({ color: selectedCreateColor, time_control: selectedTimeControl })
             });
             if (res.ok) {
                 const data = await res.json();
@@ -967,6 +1412,10 @@
 
     function leaveRoom() {
         stopPollingGame();
+        if (clockInterval) {
+            clearInterval(clockInterval);
+            clockInterval = null;
+        }
         localStorage.removeItem('quantum_chess_game_id');
         localStorage.removeItem('quantum_chess_my_color');
         
@@ -977,6 +1426,7 @@
         if (sessionToken) {
             menuPanel.classList.remove('hidden');
             authPanel.classList.add('hidden');
+            fetchProfile();
         } else {
             authPanel.classList.remove('hidden');
             menuPanel.classList.add('hidden');
@@ -1132,6 +1582,66 @@
             }, 1500);
         });
     });
+
+    // In-Game Competitive Action Bar Listeners
+    btnActionResign.addEventListener('click', sendResign);
+    btnActionDraw.addEventListener('click', () => sendDrawAction('offer'));
+    btnActionChat.addEventListener('click', () => {
+        chatPanel.scrollIntoView({ behavior: 'smooth' });
+        chatInput.focus();
+    });
+
+    // Rematch Offer / Accept Button
+    btnRematchOffer.addEventListener('click', () => {
+        if (state && state.rematch_offer && state.rematch_offer !== myColor) {
+            sendRematchAction('accept');
+        } else {
+            sendRematchAction('offer');
+        }
+    });
+
+    // Tactical Chat Form & Quick Remarks
+    chatForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const text = chatInput.value;
+        if (!text) return;
+        sendChatMessage(text);
+        chatInput.value = '';
+    });
+
+    quickRemarks.forEach(btn => {
+        btn.addEventListener('click', () => {
+            const msg = btn.dataset.msg;
+            if (msg) sendChatMessage(msg);
+        });
+    });
+
+    // Time Control Selector Pills
+    tcPills.forEach(pill => {
+        pill.addEventListener('click', () => {
+            tcPills.forEach(p => p.classList.remove('active'));
+            pill.classList.add('active');
+            selectedTimeControl = pill.dataset.tc || 'rapid';
+        });
+    });
+
+    // Competitive Lobby Top Navigation Tabs
+    function switchLobbyTab(viewName) {
+        tabNavPlay.classList.toggle('active', viewName === 'play');
+        tabNavLeaderboard.classList.toggle('active', viewName === 'leaderboard');
+        tabNavProfile.classList.toggle('active', viewName === 'profile');
+
+        viewLobbyPlay.classList.toggle('hidden', viewName !== 'play');
+        viewLobbyLeaderboard.classList.toggle('hidden', viewName !== 'leaderboard');
+        viewLobbyProfile.classList.toggle('hidden', viewName !== 'profile');
+
+        if (viewName === 'leaderboard') fetchLeaderboard();
+        if (viewName === 'profile') fetchProfile();
+    }
+
+    tabNavPlay.addEventListener('click', () => switchLobbyTab('play'));
+    tabNavLeaderboard.addEventListener('click', () => switchLobbyTab('leaderboard'));
+    tabNavProfile.addEventListener('click', () => switchLobbyTab('profile'));
 
     // Esc to cancel split
     document.addEventListener('keydown', (e) => {

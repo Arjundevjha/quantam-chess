@@ -1031,7 +1031,8 @@ body::before {
 
 /* --- Lobby & Matchmaking Overlay --- */
 .lobby-content {
-    max-width: 440px;
+    max-width: 520px;
+    width: 92%;
 }
 
 .lobby-brand {
@@ -1395,11 +1396,638 @@ body::before {
     text-align: left;
 }
 
-.queue-stats div span {
-    color: var(--text-primary);
-    font-family: 'JetBrains Mono', monospace;
+/* ==========================================================================
+   Competitive Online Chess: Clocks, Action Bar, Chat & Leaderboard
+   ========================================================================== */
+
+/* Player Bar & Clocks */
+.player-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: var(--board-size, 480px);
+    margin: 6px auto;
+    padding: 6px 12px;
+    background: var(--bg-surface-1);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    box-sizing: border-box;
+}
+
+.player-card-name {
     font-weight: 600;
-    float: right;
+    font-size: 13px;
+    color: var(--text-primary);
+    max-width: 140px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.player-tier-badge, .user-tier-pill {
+    display: inline-flex;
+    align-items: center;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 9999px;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    background: var(--bg-surface-2);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-secondary);
+}
+
+.tier-singularity {
+    background: rgba(168, 85, 247, 0.15) !important;
+    border-color: rgba(168, 85, 247, 0.5) !important;
+    color: #d8b4fe !important;
+}
+
+.tier-master {
+    background: rgba(245, 158, 11, 0.15) !important;
+    border-color: rgba(245, 158, 11, 0.5) !important;
+    color: #fcd34d !important;
+}
+
+.tier-expert {
+    background: rgba(16, 185, 129, 0.15) !important;
+    border-color: rgba(16, 185, 129, 0.5) !important;
+    color: #6ee7b7 !important;
+}
+
+.tier-established {
+    background: rgba(56, 189, 248, 0.15) !important;
+    border-color: rgba(56, 189, 248, 0.5) !important;
+    color: #7dd3fc !important;
+}
+
+.tier-developing {
+    background: rgba(100, 116, 139, 0.15) !important;
+    border-color: rgba(100, 116, 139, 0.5) !important;
+    color: #cbd5e1 !important;
+}
+
+.tier-novice {
+    background: rgba(51, 65, 85, 0.15) !important;
+    border-color: rgba(51, 65, 85, 0.5) !important;
+    color: #94a3b8 !important;
+}
+
+/* Digital Chess Clocks */
+.chess-clock {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    padding: 3px 12px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface-2);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-secondary);
+    min-width: 80px;
+    text-align: center;
+    transition: all var(--duration-fast) var(--ease-out);
+}
+
+.chess-clock.active {
+    background: rgba(56, 189, 248, 0.08);
+    border-color: var(--quantum-primary);
+    color: var(--quantum-primary);
+    box-shadow: 0 0 14px rgba(56, 189, 248, 0.2);
+}
+
+.chess-clock.low-time {
+    border-color: #f59e0b !important;
+    color: #f59e0b !important;
+    background: rgba(245, 158, 11, 0.1) !important;
+}
+
+.chess-clock.critical-time {
+    border-color: #ef4444 !important;
+    color: #ef4444 !important;
+    background: rgba(239, 68, 68, 0.15) !important;
+}
+
+/* In-Game Action Bar */
+.match-action-bar {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    width: var(--board-size, 480px);
+    margin: 8px auto 0;
+}
+
+.btn-action-subtle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--bg-surface-1);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-secondary);
+    padding: 6px 14px;
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all var(--duration-fast) var(--ease-out);
+    position: relative;
+}
+
+.btn-action-subtle:hover {
+    background: var(--bg-surface-2);
+    border-color: var(--border-medium);
+    color: var(--text-primary);
+}
+
+.btn-action-subtle:active {
+    transform: translateY(1px);
+}
+
+.chat-unread-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--quantum-primary);
+    position: absolute;
+    top: 4px;
+    right: 4px;
+}
+
+/* Tactical Chat Panel in Sidebar */
+.chat-panel {
+    margin-top: 16px;
+    display: flex;
+    flex-direction: column;
+    max-height: 320px;
+}
+
+.chat-quick-remarks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 8px;
+}
+
+.quick-remark-btn {
+    background: var(--bg-surface-2);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-secondary);
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: all var(--duration-fast) var(--ease-out);
+}
+
+.quick-remark-btn:hover {
+    border-color: var(--quantum-primary);
+    color: var(--quantum-primary);
+}
+
+.chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    max-height: 160px;
+    min-height: 100px;
+    padding: 8px;
+    background: var(--bg-surface-2);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    font-size: 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.chat-notice {
+    font-style: italic;
+    color: var(--text-muted);
+    text-align: center;
+    font-size: 10px;
+    padding: 4px 0;
+}
+
+.chat-msg-row {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.chat-msg-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10px;
+}
+
+.chat-sender-name {
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.chat-sender-name.white { color: #f8fafc; }
+.chat-sender-name.black { color: #94a3b8; }
+.chat-sender-name.spectator { color: #64748b; }
+
+.chat-msg-text {
+    color: var(--text-secondary);
+    word-break: break-word;
+}
+
+.chat-form {
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.chat-form input {
+    flex: 1;
+    background: var(--bg-surface-2);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 6px 10px;
+    font-size: 12px;
+    color: var(--text-primary);
+    outline: none;
+}
+
+.chat-form input:focus {
+    border-color: var(--quantum-primary);
+}
+
+.btn-chat-send {
+    background: var(--bg-surface-2);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-primary);
+    padding: 6px 12px;
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.btn-chat-send:hover {
+    border-color: var(--quantum-primary);
+    color: var(--quantum-primary);
+}
+
+/* Competitive Lobby Tabs */
+.lobby-nav-tabs {
+    display: flex;
+    background: var(--bg-surface-2);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 3px;
+    gap: 3px;
+    margin: 12px 0 16px;
+}
+
+.lobby-nav-btn {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background: transparent;
+    border: none;
+    padding: 8px 12px;
+    border-radius: calc(var(--radius-sm) - 2px);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all var(--duration-fast) var(--ease-out);
+}
+
+.lobby-nav-btn:hover {
+    color: var(--text-primary);
+}
+
+.lobby-nav-btn.active {
+    background: var(--bg-surface-1);
+    color: var(--quantum-primary);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+/* Time Control Selector */
+.time-control-selector {
+    margin-bottom: 16px;
+}
+
+.tc-pills-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 6px;
+}
+
+.tc-pill {
+    flex: 1 1 calc(33.333% - 6px);
+    min-width: 80px;
+    background: var(--bg-surface-2);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-secondary);
+    padding: 7px 10px;
+    border-radius: var(--radius-sm);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: center;
+    transition: all var(--duration-fast) var(--ease-out);
+}
+
+.tc-pill:hover {
+    border-color: var(--border-medium);
+    color: var(--text-primary);
+}
+
+.tc-pill.active {
+    background: rgba(56, 189, 248, 0.12);
+    border-color: var(--quantum-primary);
+    color: var(--quantum-primary);
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.2);
+}
+
+/* Leaderboard Table */
+.leaderboard-header {
+    margin-bottom: 12px;
+    text-align: left;
+}
+
+.leaderboard-header h3 {
+    font-size: 16px;
+    margin-top: 2px;
+}
+
+.leaderboard-table-wrapper {
+    max-height: 280px;
+    overflow-y: auto;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+}
+
+.leaderboard-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    text-align: left;
+}
+
+.leaderboard-table th {
+    background: var(--bg-surface-2);
+    padding: 8px 10px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--border-subtle);
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    white-space: nowrap;
+}
+
+.leaderboard-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+    color: var(--text-secondary);
+    white-space: nowrap;
+}
+
+.leaderboard-table tr:hover td {
+    background: var(--bg-surface-2);
+}
+
+.leaderboard-table .rank-num {
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 700;
+    color: var(--text-muted);
+    width: 30px;
+}
+
+.leaderboard-table tr:nth-child(1) .rank-num { color: #facc15; }
+.leaderboard-table tr:nth-child(2) .rank-num { color: #cbd5e1; }
+.leaderboard-table tr:nth-child(3) .rank-num { color: #fb923c; }
+
+.leaderboard-table .player-user {
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.leaderboard-table .player-elo-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 700;
+    color: var(--quantum-primary);
+}
+
+.leaderboard-loading {
+    text-align: center;
+    padding: 24px;
+    color: var(--text-muted);
+    font-style: italic;
+}
+
+/* Profile Dossier View */
+.profile-card {
+    background: var(--bg-surface-2);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 16px;
+}
+
+.profile-tier-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.profile-tier-icon {
+    font-size: 28px;
+    width: 48px;
+    height: 48px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-surface-1);
+    border: 1px solid var(--border-subtle);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--quantum-primary);
+}
+
+.profile-tier-meta {
+    flex: 1;
+    text-align: left;
+}
+
+.profile-division {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+.profile-tier-name {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin: 2px 0 0;
+}
+
+.profile-rank-num {
+    text-align: right;
+}
+
+.profile-rank-num .rank-label {
+    display: block;
+    font-size: 10px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+.profile-rank-num .rank-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--quantum-primary);
+}
+
+.profile-progress-container {
+    margin-bottom: 16px;
+}
+
+.progress-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-bottom: 6px;
+}
+
+.progress-bar-track {
+    height: 6px;
+    background: var(--bg-surface-1);
+    border-radius: 9999px;
+    overflow: hidden;
+    border: 1px solid var(--border-subtle);
+}
+
+.progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--quantum-primary), #60a5fa);
+    border-radius: 9999px;
+    transition: width var(--duration-normal) var(--ease-out);
+}
+
+.profile-stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.stat-box {
+    background: var(--bg-surface-1);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+    text-align: left;
+}
+
+.stat-box-label {
+    display: block;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+}
+
+.stat-box-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+/* Game Over ELO Summary */
+.game-over-modal {
+    max-width: 440px;
+}
+
+.game-over-reason {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin: 4px 0 16px;
+}
+
+.elo-delta-container {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 20px;
+}
+
+.elo-change-card {
+    background: var(--bg-surface-2);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 12px;
+    text-align: center;
+}
+
+.elo-player-name {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-bottom: 4px;
+}
+
+.elo-delta-value {
+    display: block;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--quantum-primary);
+    margin-bottom: 4px;
+}
+
+.elo-tier-name {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+.game-over-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+}
+
+.btn-action-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: var(--bg-surface-2);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-primary);
+    padding: 10px 18px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all var(--duration-fast) var(--ease-out);
+}
+
+.btn-action-secondary:hover {
+    background: var(--bg-surface-1);
+    border-color: var(--border-medium);
+    color: #ffffff;
 }
 
 .hidden {
