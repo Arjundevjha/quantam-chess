@@ -296,8 +296,18 @@
                         cls += ' quantum';
                     }
                     pieceSpan.className = cls;
-                    pieceSpan.textContent = cell.symbol;
+                    const svgMarkup = (window.ChessPieces && window.ChessPieces.getSvg)
+                        ? window.ChessPieces.getSvg(cell.piece, cell.color)
+                        : cell.symbol;
+                    pieceSpan.innerHTML = svgMarkup;
                     div.appendChild(pieceSpan);
+
+                    if (cell.is_quantum) {
+                        const badge = document.createElement('span');
+                        badge.className = 'quantum-badge';
+                        badge.textContent = '½';
+                        div.appendChild(badge);
+                    }
                 }
 
                 // Legal-move dots (normal mode)
@@ -485,21 +495,44 @@
             const wActive = active['white'][type] || 0;
             const wCaptured = Math.max(0, total - wActive);
             for (let i = 0; i < wCaptured; i++) {
-                const sym = WEB_PIECES[type.toLowerCase()]; // black symbol representing white captured piece
-                blackCaptured.push(sym);
+                blackCaptured.push({ type: type, color: 'white' });
             }
 
             // Captured from Black
             const bActive = active['black'][type] || 0;
             const bCaptured = Math.max(0, total - bActive);
             for (let i = 0; i < bCaptured; i++) {
-                const sym = WEB_PIECES[type.toUpperCase()]; // white symbol representing black captured piece
-                whiteCaptured.push(sym);
+                whiteCaptured.push({ type: type, color: 'black' });
             }
         }
 
-        capturedWhite.textContent = whiteCaptured.join(' ') || '—';
-        capturedBlack.textContent = blackCaptured.join(' ') || '—';
+        capturedWhite.innerHTML = '';
+        if (whiteCaptured.length === 0) {
+            capturedWhite.innerHTML = '<span class="history-empty">—</span>';
+        } else {
+            for (const item of whiteCaptured) {
+                const span = document.createElement('span');
+                span.className = 'captured-item';
+                span.innerHTML = (window.ChessPieces && window.ChessPieces.getSvg)
+                    ? window.ChessPieces.getSvg(item.type, item.color)
+                    : WEB_PIECES[item.type.toLowerCase()];
+                capturedWhite.appendChild(span);
+            }
+        }
+
+        capturedBlack.innerHTML = '';
+        if (blackCaptured.length === 0) {
+            capturedBlack.innerHTML = '<span class="history-empty">—</span>';
+        } else {
+            for (const item of blackCaptured) {
+                const span = document.createElement('span');
+                span.className = 'captured-item';
+                span.innerHTML = (window.ChessPieces && window.ChessPieces.getSvg)
+                    ? window.ChessPieces.getSvg(item.type, item.color)
+                    : WEB_PIECES[item.type.toUpperCase()];
+                capturedBlack.appendChild(span);
+            }
+        }
     }
 
     function renderQuantumPanel() {
@@ -654,32 +687,32 @@
         render();
     });
 
-    // ── Coin Flip & Synchronization ─────────────────────────────
+    // ── Quantum Measurement & State Collapse ───────────────────
     function showCoinFlip() {
         const pc = state.pending_quantum_capture;
         if (!pc) return;
 
         coinOverlay.classList.remove('hidden');
-        coinEl.className = 'coin';
+        coinEl.className = 'coin measurement-reticle';
         coinResultText.textContent = '';
         coinFlipBtn.disabled = false;
-        coinFlipBtn.textContent = 'Flip the Coin';
+        coinFlipBtn.textContent = 'Measure Quantum State';
         coinFlipBtn.classList.remove('hidden');
 
         // Disable button if not my turn in online play
         if (gameId !== 'local' && myColor && state.turn !== myColor) {
             coinFlipBtn.disabled = true;
-            coinFlipBtn.textContent = "Waiting for Opponent to Flip...";
+            coinFlipBtn.textContent = "Awaiting Opponent Measurement...";
             coinFlipBtn.classList.add('hidden');
         }
 
         let desc = '';
         if (pc.attacker_quantum && pc.defender_quantum) {
-             desc = `Quantum ${pc.attacker_piece} tries to capture quantum ${pc.defender_piece} — are they both real?`;
+             desc = `Entangled superposition: Quantum ${pc.attacker_piece} engages quantum ${pc.defender_piece}. Resolving joint probability...`;
         } else if (pc.defender_quantum) {
-            desc = `${pc.attacker_piece} captures quantum ${pc.defender_piece} — is it real?`;
+            desc = `Measurement required: ${pc.attacker_piece} targets quantum ${pc.defender_piece} in superposition.`;
         } else if (pc.attacker_quantum) {
-            desc = `Quantum ${pc.attacker_piece} tries to capture ${pc.defender_piece} — is it real?`;
+            desc = `Measurement required: Quantum ${pc.attacker_piece} attempts capture on ${pc.defender_piece}.`;
         }
         coinDesc.textContent = desc;
     }
@@ -690,82 +723,81 @@
 
     function triggerCoinFlipAnimation(flipResult, finalState) {
         coinOverlay.classList.remove('hidden');
-        coinEl.className = 'coin';
-        coinResultText.textContent = 'Flipping...';
+        coinEl.className = 'coin measurement-reticle';
+        coinResultText.textContent = 'Measuring quantum state probability...';
         coinFlipBtn.disabled = true;
         coinFlipBtn.classList.add('hidden');
 
-        let desc = '';
-        const attackerPiece = WEB_PIECES[finalState.history[finalState.history.length-1]?.text.split(' ')[0]] || '';
-        desc = `Quantum Capture Resolution...`;
-        coinDesc.textContent = desc;
+        coinDesc.textContent = `Resolving wavefunction state collapse...`;
 
-        // Start spin animation
-        coinEl.className = 'coin flipping';
+        // Start measurement oscillate animation
+        coinEl.className = 'coin measurement-reticle flipping';
 
         setTimeout(() => {
             const playFlip = (flipIndex) => {
                 const flip = flipResult.flips[flipIndex];
                 const isHeads = flip.coin === 'heads';
-                coinEl.className = 'coin ' + (isHeads ? 'result-heads' : 'result-tails');
+                coinEl.className = 'coin measurement-reticle ' + (isHeads ? 'result-heads' : 'result-tails');
                 
                 let roleStr = flip.actor === 'attacker' ? 'Attacker' : 'Defender';
                 if (isHeads) {
-                    coinResultText.textContent = `👑 HEADS — ${roleStr} quantum piece is REAL!`;
+                    coinResultText.textContent = `|1⟩ COLLAPSED — ${roleStr} measured TRUE (Piece Confirmed)`;
                 } else {
-                    coinResultText.textContent = `👻 TAILS — ${roleStr} quantum piece was NOT real!`;
+                    coinResultText.textContent = `|0⟩ COLLAPSED — ${roleStr} measured FALSE (Wavefunction Decayed)`;
                 }
 
                 if (flipIndex < flipResult.flips.length - 1) {
                      // Second flip follows
                      setTimeout(() => {
-                         coinEl.className = 'coin';
-                         coinResultText.textContent += ' Flipping for defender...';
+                         coinEl.className = 'coin measurement-reticle';
+                         coinResultText.textContent += ' Resolving defender state...';
                          setTimeout(() => {
-                             coinEl.className = 'coin flipping';
-                             setTimeout(() => playFlip(flipIndex + 1), 1500);
-                         }, 800);
-                     }, 2000);
+                             coinEl.className = 'coin measurement-reticle flipping';
+                             setTimeout(() => playFlip(flipIndex + 1), 1200);
+                         }, 600);
+                     }, 1800);
                 } else {
                      // Final results
                      if (flipResult.capture_succeeded) {
-                         coinResultText.textContent += ' Capture succeeds!';
+                         coinResultText.textContent += ' — Capture confirmed.';
                      } else if (flipResult.recombined_at) {
-                         coinResultText.textContent += ' It recombines with its partner.';
+                         coinResultText.textContent += ' — Recombines with entangled partner.';
                      } else {
-                         coinResultText.textContent += ' Capture fails.';
+                         coinResultText.textContent += ' — Capture aborted.';
                      }
 
                      setTimeout(() => {
                         coinOverlay.classList.add('hidden');
                         state = finalState;
                         render();
-                     }, 3000);
+                     }, 2400);
                 }
             };
             
             playFlip(0);
-        }, 1500);
+        }, 1200);
     }
 
     // ── Game Over ──────────────────────────────────────────────
     function showGameOver() {
         if (state.winner) {
             const winner = state.winner.charAt(0).toUpperCase() + state.winner.slice(1);
-            gameOverIcon.textContent = winner === 'White' ? '♔' : '♚';
-            gameOverTitle.textContent = state.is_checkmate ? 'Checkmate!' : 'King Captured!';
+            gameOverIcon.innerHTML = (window.ChessPieces && window.ChessPieces.getSvg)
+                ? window.ChessPieces.getSvg('K', state.winner)
+                : (winner === 'White' ? '♔' : '♚');
+            gameOverTitle.textContent = state.is_checkmate ? 'Checkmate' : 'King Captured';
             
             let subtitle = winner + ' wins the game';
             // Show ELO adjustments if available
             if (state.latest_flip_result && state.latest_flip_result.elo_changes) {
                 const elos = state.latest_flip_result.elo_changes;
-                subtitle += ` | New ELOs: White: ${elos.white}, Black: ${elos.black}`;
+                subtitle += ` | Updated ELO: White: ${elos.white}, Black: ${elos.black}`;
             }
             gameOverSub.textContent = subtitle;
         } else if (state.is_stalemate) {
-            gameOverIcon.textContent = '½';
+            gameOverIcon.innerHTML = '<span style=\"font-family: monospace; font-size: 24px; font-weight: 700; color: var(--text-muted);\">½ - ½</span>';
             gameOverTitle.textContent = 'Stalemate';
-            gameOverSub.textContent = 'The game is a draw';
+            gameOverSub.textContent = 'Game concluded in a draw';
         }
         
         // Hide reset button for spectators
