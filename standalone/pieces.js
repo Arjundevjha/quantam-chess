@@ -8,9 +8,10 @@
     } else if (typeof module === 'object' && module.exports) {
         module.exports = factory();
     } else {
-        root.ChessPieces = factory();
+        const g = root || (typeof globalThis !== 'undefined' ? globalThis : window);
+        g.ChessPieces = factory();
     }
-}(typeof self !== 'undefined' ? self : this, function () {
+}(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : (typeof self !== 'undefined' ? self : this)), function () {
     'use strict';
 
     const PIECES = {
