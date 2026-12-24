@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "path": "~/dotfiles/skills/library",
+      "include_only": [
+        "python-pro",
+        "python-testing-best-practices",
+        "sql-pro",
+        "javascript-pro",
+        "deslop-ui-principles",
+        "frontend-design"
+      ]
+    }
+  ]
+}
